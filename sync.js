@@ -105,12 +105,16 @@
       const names = Object.keys(FIELDS);
       const waiting = new Set([...names, 'trip']);
       let tripData = null;
+      // start() chỉ xong khi dữ liệu đã tải; trước đó flush() chưa ghi được gì.
+      let done;
+      const firstLoad = new Promise((resolve) => { done = resolve; });
       const loaded = (name) => {
         waiting.delete(name);
         if (waiting.size) return;
         applyTrip(tripData);
         ready = true;
         onChange();
+        done();
       };
       names.forEach((name) => trip.collection(name).onSnapshot((snap) => {
         // Bộ nhớ đệm rỗng lúc mất mạng không được phép xoá dữ liệu trên màn hình.
@@ -125,6 +129,7 @@
         tripData = snap.data();
         loaded('trip');
       }, onError);
+      await firstLoad;
     }
 
     // Xác nhận/từ chối chạy trong transaction để hai máy bấm cùng lúc không chuyển quà hai lần.
@@ -186,6 +191,7 @@
     root.firebase.initializeApp(root.FIREBASE_CONFIG);
     const db = root.firebase.firestore();
     api.active = true;
+    toast('Đang kết nối đồng bộ, chờ giây lát…');
     db.enablePersistence({ synchronizeTabs: true }).catch(() => {})
       .then(() => root.firebase.auth().signInAnonymously())
       .then(() => {

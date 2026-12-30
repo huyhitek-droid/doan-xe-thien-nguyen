@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createSync } = require('../sync.js');
 
-function fakeDb() {
+function fakeDb(delay = 0) {
   const data = new Map();
   const listeners = [];
   const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -13,7 +13,7 @@ function fakeDb() {
     path,
     collection: (name) => colRef(`${path}/${name}`),
     set: async (v, o) => { write(path, v, o && o.merge); notify(); },
-    onSnapshot: (fn) => { const run = () => fn(snapDoc(path)); listeners.push(run); run(); }
+    onSnapshot: (fn) => { const run = () => fn(snapDoc(path)); const attach = () => { listeners.push(run); run(); }; if (delay) setTimeout(attach, delay); else attach(); }
   });
   const colRef = (path) => ({
     doc: (id) => docRef(`${path}/${id}`),
@@ -22,8 +22,8 @@ function fakeDb() {
         const docs = [...data.keys()].filter((k) => k.startsWith(path + '/') && k.split('/').length === path.split('/').length + 1).map(snapDoc);
         fn({ docs, empty: !docs.length });
       };
-      listeners.push(run);
-      run();
+      const attach = () => { listeners.push(run); run(); };
+      if (delay) setTimeout(attach, delay); else attach();
     }
   });
   return {
@@ -97,4 +97,16 @@ test('chữ từ máy khác không chèn được HTML', async () => {
   a.state.tasks[0].title = '<img src=x onerror="alert(1)">';
   a.sync.flush();
   assert.ok(!/[<>"]/.test(b.state.tasks[0].title));
+});
+
+test('start() chỉ xong khi dữ liệu đã tải, sửa ngay sau đó không bị mất', async () => {
+  const db = fakeDb(20);
+  const state = sample();
+  const sync = createSync({ db, tripId: 'y'.repeat(24), state, onChange() {}, onError: assert.fail });
+  await sync.start();
+  state.broadcastText = 'mới';
+  sync.flush();
+  const other = sample();
+  await createSync({ db, tripId: 'y'.repeat(24), state: other, onChange() {}, onError: assert.fail }).start();
+  assert.equal(other.broadcastText, 'mới');
 });
