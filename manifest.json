@@ -1,0 +1,16 @@
+{
+  "name": "Đoàn Xe Thiện Nguyện — 10 Xe · 40 Người",
+  "short_name": "Đoàn Xe TN",
+  "description": "Ứng dụng điều phối đoàn xe thiện nguyện: bản đồ, đổi nhiệm vụ, bộ đàm PTT và kho ảnh chung.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#115e59",
+  "lang": "vi",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
