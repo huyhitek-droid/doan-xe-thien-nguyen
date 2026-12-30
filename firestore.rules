@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Không cho liệt kê các chuyến: phải biết đúng mã chuyến (trong link mời) mới vào được.
+    match /trips/{tripId} {
+      allow get, create, update: if request.auth != null && tripId.size() >= 16;
+      match /{collection}/{docId} {
+        allow read, create, update: if request.auth != null && tripId.size() >= 16;
+      }
+    }
+  }
+}

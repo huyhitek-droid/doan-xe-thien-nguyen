@@ -144,6 +144,7 @@
       <section id="tab-map" class="tab-panel space-y-3">
         <!-- Gap Alert Card -->
         <div id="gapAlertCard" class="rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm"></div>
+        <button id="gpsShareBtn" class="w-full py-2.5 rounded-2xl text-xs font-extrabold bg-teal-700 text-white active:scale-95">Chia sẻ GPS xe tôi</button>
 
         <!-- Leaflet Map Container -->
         <div class="relative bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
@@ -437,10 +438,47 @@
       </div>
     </div>
 
+    <div id="vehicleModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl p-4 space-y-2 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Sửa thông tin xe</h3>
+          <button id="closeVehicleModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600">✕</button>
+        </div>
+        <label class="block text-[11px] font-bold text-slate-600">Tên xe
+          <input id="edit_name" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Biển số
+          <input id="edit_plate" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Trưởng xe
+          <input id="edit_leader" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Số điện thoại
+          <input id="edit_phone" type="tel" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Thành viên (cách nhau bằng dấu phẩy)
+          <input id="edit_members" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Số chỗ (1–7)
+          <input id="edit_maxPax" type="number" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <button id="saveVehicleBtn" class="w-full py-2.5 rounded-xl bg-teal-700 text-white text-xs font-extrabold">Lưu</button>
+      </div>
+    </div>
+
     <!-- Toast -->
     <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[1000] max-w-[90vw] px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-xl"></div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script src="./sync.js"></script>
+  <script src="./gps.js"></script>
+  <script src="./profile.js"></script>
+  <script src="./drive-config.js"></script>
+  <script src="./drive.js"></script>
   <script>
     // ---------- Grounded route stops (TP.HCM -> Dầu Giây -> Định Quán -> Bảo Lộc -> Di Linh) ----------
     const ROUTE_STOPS = [
@@ -576,17 +614,7 @@
     }
 
     function getConvoyGapStats() {
-      const lead = state.vehicles[0];
-      let maxGap = 0;
-      let farthest = lead;
-      for (const v of state.vehicles) {
-        const km = haversineKm(lead.lat, lead.lng, v.lat, v.lng);
-        if (km > maxGap) {
-          maxGap = km;
-          farthest = v;
-        }
-      }
-      return { lead, farthest, maxGap };
+      return ConvoyGps.gapStats(state.vehicles, haversineKm, Date.now());
     }
 
     // ---------- Populate Actor Switcher ----------
@@ -693,9 +721,17 @@
     }
 
     function renderMapTab() {
-      const { lead, farthest, maxGap } = getConvoyGapStats();
+      const { mode, lead, farthest, maxGap, liveCount } = getConvoyGapStats();
       const card = $('gapAlertCard');
-      if (maxGap >= 2.0) {
+      if (mode === 'waiting') {
+        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-amber-50 border-amber-200 text-amber-900';
+        card.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold">Chưa đủ GPS để kiểm tra tách đoàn</p>
+            <p class="text-[11px] text-amber-700">Cần xe đầu (${lead.code}) và ít nhất 1 xe khác đang chia sẻ.</p>
+          </div>
+        `;
+      } else if (maxGap >= 2.0) {
         card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-red-50 border-red-200 text-red-900';
         card.innerHTML = `
           <div class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
@@ -714,7 +750,7 @@
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-xs font-extrabold">Đội hình ổn định (${maxGap.toFixed(1)} km)</p>
-            <p class="text-[11px] text-emerald-700">10 xe bám sát nhau · GPS phát 30s/lần từ 10 máy trưởng xe.</p>
+            <p class="text-[11px] text-emerald-700">${mode === 'live' ? `${liveCount}/${state.vehicles.length} xe đang chia sẻ GPS` : 'Đang dùng vị trí mẫu, chưa xe nào chia sẻ GPS'}</p>
           </div>
         `;
       }
@@ -765,6 +801,7 @@
               <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
             </div>
             <p class="text-[11px] text-slate-500 mt-0.5">Biển số ${v.plate} · ${v.leader} · Cách xe đầu ${dist.toFixed(1)} km</p>
+            <p class="text-[11px] text-slate-500">${gpsLabel(v)}</p>
             <p class="text-[11px] text-slate-600 mt-1">Điểm danh: <b>${v.checkedInPax}/${v.maxPax} người</b> · Đang chở: <b>${v.giftBoxes} thùng quà</b></p>
           </div>
           <div class="flex flex-col gap-1.5 shrink-0">
@@ -781,6 +818,7 @@
     }
 
     function toggleSimMove() {
+      if (sync.active || gps.active) return showToast('Đang dùng dữ liệu thật, không mô phỏng');
       state.simMoving = !state.simMoving;
       $('simMoveLabel').textContent = state.simMoving ? 'Đang chạy...' : 'Mô phỏng chạy';
       if (state.simMoving) {
@@ -1214,6 +1252,11 @@
     function handleMediaUpload(e) {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
+      if (driveQueue) {
+        e.target.value = '';
+        queueForDrive(files);
+        return;
+      }
       const v = state.actor === 'btc' ? getVehicle('v01') : getVehicle(state.actor);
       const stop = state.mediaFilter === 'all' ? ROUTE_STOPS[2] : ROUTE_STOPS.find(s => s.id === state.mediaFilter) || ROUTE_STOPS[2];
 
@@ -1265,6 +1308,7 @@
                 <p class="text-[11px] text-slate-500 mt-0.5">${v.plate} · Trưởng xe: <b>${v.leader}</b></p>
                 <p class="text-[10px] text-slate-400 mt-0.5 truncate">TV: ${v.members.join(', ')}</p>
               </div>
+              ${canEditVehicle(v.id) ? `<button data-edit-vehicle="${v.id}" class="ml-auto shrink-0 px-2.5 h-9 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold">Sửa</button>` : ''}
               <a href="tel:${v.phone}" class="shrink-0 w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
                 <i data-lucide="phone" class="w-4 h-4"></i>
               </a>
@@ -1345,7 +1389,7 @@
           ? 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 active:scale-95 transition'
           : 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-amber-500/35 text-amber-100 border border-amber-300/60 active:scale-95 transition';
         if (state.online) {
-          const queued = state.mediaItems.filter(m => m.syncStatus === 'queued');
+          const queued = driveQueue ? [] : state.mediaItems.filter(m => m.syncStatus === 'queued');
           if (queued.length) {
             queued.forEach(m => m.syncStatus = 'synced');
             showToast(`Có sóng lại · Đã đồng bộ ${queued.length} ảnh lên Drive`);
@@ -1431,6 +1475,11 @@
 
       $('tab-tasks').addEventListener('click', (e) => {
         const acc = e.target.closest('[data-accept-swap]');
+        const swapBtn = acc || e.target.closest('[data-reject-swap]');
+        if (swapBtn && sync.active) {
+          resolveSharedSwap(acc ? acc.dataset.acceptSwap : swapBtn.dataset.rejectSwap, !!acc);
+          return;
+        }
         if (acc) {
           const sw = state.taskSwaps.find(s => s.id === acc.dataset.acceptSwap);
           if (!sw) return;
@@ -1503,6 +1552,11 @@
       // Media
       $('mediaFileInput').addEventListener('change', handleMediaUpload);
       $('syncQueueNowBtn').addEventListener('click', () => {
+        if (driveQueue) {
+          if (!canUpload()) return showToast('Đang mất sóng, ảnh vẫn được giữ trong hàng đợi');
+          driveQueue.flush();
+          return;
+        }
         if (!state.online) {
           showToast('Đang mất sóng — hãy bật lại nút Trực tuyến ở góc trên');
           return;
@@ -1522,13 +1576,16 @@
           showToast('Hãy chạm chọn ít nhất 1 ảnh');
           return;
         }
+        if (driveQueue) return $('openDriveFolderBtn').click();
         showToast(`Đã chuẩn bị gói tải về (${state.selectedMediaIds.length} ảnh gốc)`);
         state.selectMode = false;
         state.selectedMediaIds = [];
         renderMediaTab();
       });
       $('openDriveFolderBtn').addEventListener('click', () => {
-        showToast('Trong bản production sẽ mở thư mục Google Drive chung của chuyến');
+        const folder = window.DRIVE_CONFIG?.folderUrl;
+        if (folder) window.open(folder, '_blank', 'noopener');
+        else showToast('Chưa cấu hình thư mục Google Drive (xem DRIVE.md)');
       });
       $('mediaFilterChips').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-media-filter]');
@@ -1574,12 +1631,230 @@
       });
     }
 
+    // ---------- Đồng bộ ----------
+    let sync = { active: false, flush() {} };
+
+    let sharedSignature = '';
+    function refreshShared() {
+      // Chỉ có vị trí xe đổi thì không vẽ lại các tab khác, tránh làm đóng menu đang mở.
+      const signature = JSON.stringify([state.broadcastText, state.sosAlert, state.tasks, state.taskSwaps, state.swapLog,
+        state.vehicles.map(({ lat, lng, gpsAt, ...rest }) => rest)]);
+      if (signature === sharedSignature) {
+        if (state.activeTab === 'map') renderMapTab();
+        return;
+      }
+      sharedSignature = signature;
+      renderActorSwitcher();
+      renderHeaderStats();
+      switchTab(state.activeTab);
+    }
+
+    async function resolveSharedSwap(id, accept) {
+      if (!sync.resolveSwap) return showToast('Đang kết nối, thử lại sau giây lát');
+      try {
+        const result = await sync.resolveSwap(id, accept, formatNow());
+        showToast({
+          accepted: 'Đã xác nhận bàn giao 2 chiều',
+          rejected: 'Đã từ chối yêu cầu đổi',
+          stale: 'Yêu cầu này đã được xử lý',
+          'not-enough': 'Xe chuyển không còn đủ thùng quà'
+        }[result]);
+      } catch (err) {
+        showToast('Cần có mạng để xác nhận bàn giao');
+      }
+    }
+
+    // ---------- GPS ----------
+    let gpsVehicleId = null;
+    let gpsWakeLock = null;
+    const gps = ConvoyGps.createSharer({
+      geolocation: navigator.geolocation,
+      distanceKm: haversineKm,
+      onPosition(pos) {
+        const v = getVehicle(gpsVehicleId);
+        if (!v) return;
+        Object.assign(v, pos);
+        sync.flush();
+        if (state.activeTab === 'map') renderMapTab();
+      },
+      onError(err) {
+        if (err.code === 1) {
+          stopGps();
+          showToast('Bạn chưa cho phép truy cập vị trí');
+        } else {
+          showToast('Chưa lấy được vị trí, sẽ thử lại');
+        }
+      }
+    });
+
+    function gpsLabel(v) {
+      if (!v.gpsAt) return 'Vị trí mẫu (chưa chia sẻ GPS)';
+      const min = Math.floor((Date.now() - v.gpsAt) / 60000);
+      return (ConvoyGps.isLive(v, Date.now()) ? 'GPS cập nhật ' : 'Mất tín hiệu, lần cuối ') + (min < 1 ? 'vừa xong' : `${min} phút trước`);
+    }
+
+    function renderGpsButton() {
+      $('gpsShareBtn').textContent = gps.active ? `Đang chia sẻ GPS ${getVehicle(gpsVehicleId).code} · Chạm để tắt` : 'Chia sẻ GPS xe tôi';
+    }
+
+    async function keepScreenOn() {
+      try { gpsWakeLock = await navigator.wakeLock.request('screen'); } catch (e) { gpsWakeLock = null; }
+    }
+
+    function stopGps() {
+      gps.stop();
+      if (gpsWakeLock) gpsWakeLock.release().catch(() => {});
+      gpsWakeLock = null;
+      renderGpsButton();
+    }
+
+    function toggleGps() {
+      if (gps.active) return stopGps();
+      if (state.actor === 'btc' || state.roleMode !== 'driver') {
+        return showToast('Hãy chọn xe của bạn ở vai Trưởng xe trước (mỗi xe chỉ 1 máy phát)');
+      }
+      if (!navigator.geolocation) return showToast('Máy này không hỗ trợ GPS');
+      if (state.simMoving) toggleSimMove();
+      gpsVehicleId = state.actor;
+      gps.start();
+      keepScreenOn();
+      renderGpsButton();
+      showToast('Giữ app mở trên màn hình để tiếp tục phát GPS');
+    }
+
+    $('gpsShareBtn').addEventListener('click', toggleGps);
+    // Đổi xe hoặc đổi vai thì ngừng phát, tránh gửi nhầm vị trí.
+    $('activeActorSelect').addEventListener('change', () => { if (gps.active) stopGps(); });
+    $('roleModeBtn').addEventListener('click', () => { if (gps.active && state.roleMode !== 'driver') stopGps(); });
+    document.addEventListener('visibilitychange', () => { if (gps.active && !document.hidden) keepScreenOn(); });
+    setInterval(() => { if (state.activeTab === 'map') renderMapTab(); }, 30000);
+
+    // ---------- Sửa thông tin xe ----------
+    let editingVehicleId = null;
+    const PROFILE_FIELDS = ['name', 'plate', 'leader', 'phone', 'members', 'maxPax'];
+
+    function canEditVehicle(id) {
+      return state.actor === 'btc' || (state.actor === id && state.roleMode === 'driver');
+    }
+
+    $('convoyList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-edit-vehicle]');
+      if (!btn) return;
+      editingVehicleId = btn.dataset.editVehicle;
+      const v = getVehicle(editingVehicleId);
+      PROFILE_FIELDS.forEach(f => { $('edit_' + f).value = f === 'members' ? v.members.join(', ') : v[f]; });
+      $('vehicleModal').classList.remove('hidden');
+    });
+    $('closeVehicleModalBtn').addEventListener('click', () => $('vehicleModal').classList.add('hidden'));
+    $('saveVehicleBtn').addEventListener('click', () => {
+      const result = ConvoyProfile.parse(Object.fromEntries(PROFILE_FIELDS.map(f => [f, $('edit_' + f).value])));
+      if (result.error) return showToast(result.error);
+      const v = getVehicle(editingVehicleId);
+      ConvoyProfile.apply(v, result.value);
+      ConvoyProfile.save(localStorage, v.id, result.value);
+      $('vehicleModal').classList.add('hidden');
+      renderActorSwitcher();
+      renderHeaderStats();
+      renderConvoyTab();
+      showToast(`Đã lưu thông tin ${v.code}`);
+    });
+    // Đổi vai thì vẽ lại để nút Sửa hiện đúng quyền.
+    $('roleModeBtn').addEventListener('click', () => { if (state.activeTab === 'convoy') renderConvoyTab(); });
+
+    // ---------- Kho ảnh Google Drive ----------
+    let driveQueue = null;
+    const canUpload = () => state.online && navigator.onLine;
+
+    // Mã gửi ảnh: lấy mã chuyến đã lưu, chưa có thì hỏi một lần.
+    function uploadCode() {
+      let code = localStorage.getItem('uploadCode') || localStorage.getItem('tripId');
+      if (!code) {
+        code = (prompt('Nhập mã chuyến để gửi ảnh lên Drive:') || '').trim();
+        if (code) localStorage.setItem('uploadCode', code);
+      }
+      return code;
+    }
+
+    function redrawMedia() {
+      renderHeaderStats();
+      if (state.activeTab === 'media') renderMediaTab();
+    }
+
+    function showQueued(item) {
+      if (state.mediaItems.some(m => m.id === item.id)) return;
+      state.mediaItems.unshift({
+        id: item.id, stopId: item.stopId, stopName: item.stopName, vehicleCode: item.vehicleCode,
+        uploader: item.uploader, time: item.time, label: ConvoySync.clean(item.name).slice(0, 26),
+        color: 'from-teal-600 to-cyan-700', icon: 'image', syncStatus: 'queued', dataUrl: URL.createObjectURL(item.blob)
+      });
+    }
+
+    async function queueForDrive(files) {
+      const v = getVehicle(currentVehicleId());
+      const stop = ROUTE_STOPS.find(s => s.id === state.mediaFilter) || ROUTE_STOPS[2];
+      let added = 0;
+      try {
+        for (const file of files) {
+          if (!file.type.startsWith('image/') || file.size > ConvoyDrive.MAX_BYTES) continue;
+          const item = {
+            id: 'm' + Date.now() + Math.random().toString(16).slice(2, 6), stopId: stop.id, stopName: stop.name.split(' (')[0],
+            vehicleCode: v.code, uploader: v.leader, time: formatNow(), name: file.name, blob: file
+          };
+          await driveQueue.add(item);
+          showQueued(item);
+          added++;
+        }
+      } catch (err) {
+        showToast('Máy không đủ chỗ để giữ ảnh chờ gửi');
+      }
+      redrawMedia();
+      if (added < files.length) showToast(`Bỏ qua ${files.length - added} tệp (chỉ nhận ảnh dưới 25 MB)`);
+      else showToast(canUpload() ? `Đang gửi ${added} ảnh lên Drive` : `Mất sóng, đã giữ ${added} ảnh để gửi sau`);
+      driveQueue.flush();
+    }
+
+    async function initDrive() {
+      const url = window.DRIVE_CONFIG?.uploadUrl;
+      if (!url || !window.indexedDB) return;
+      const store = ConvoyDrive.idbStore(indexedDB);
+      // Khi dùng Drive thật thì bỏ ảnh mẫu.
+      state.mediaItems.length = 0;
+      driveQueue = ConvoyDrive.createQueue({
+        store,
+        send: (item) => {
+          const code = uploadCode();
+          return code ? ConvoyDrive.upload(url, code, item) : Promise.resolve({ ok: false, error: 'code' });
+        },
+        isOnline: canUpload,
+        onSent(item) {
+          const m = state.mediaItems.find(x => x.id === item.id);
+          if (m) m.syncStatus = 'synced';
+          redrawMedia();
+        },
+        onError(error) {
+          if (error === 'code') localStorage.removeItem('uploadCode');
+          showToast({ code: 'Sai mã chuyến, bấm Đồng bộ để nhập lại', size: 'Có ảnh quá lớn', network: 'Chưa gửi được ảnh, sẽ thử lại' }[error] || 'Drive báo lỗi, ảnh vẫn được giữ lại');
+        }
+      });
+      (await store.all()).forEach(showQueued);
+      redrawMedia();
+      window.addEventListener('online', () => driveQueue.flush());
+      $('networkToggleBtn').addEventListener('click', () => { if (canUpload()) driveQueue.flush(); });
+      setInterval(() => driveQueue.flush(), 60000);
+      driveQueue.flush();
+    }
+
     // Boot
+    initDrive();
+    ConvoyProfile.load(localStorage, state.vehicles);
     renderActorSwitcher();
     renderHeaderStats();
     initEvents();
     initMap();
     renderMapTab();
+    sync = ConvoySync.boot({ state, onChange: refreshShared, toast: showToast });
+    // Sau mỗi thao tác, đẩy phần dữ liệu vừa đổi lên.
+    ['click', 'change'].forEach(type => document.addEventListener(type, () => setTimeout(() => sync.flush(), 0)));
   </script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

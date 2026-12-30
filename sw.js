@@ -1,5 +1,5 @@
-const CACHE_NAME = 'charity-convoy-v1';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'charity-convoy-v5';
+const SHELL = ['./', './index.html', './firebase-config.js', './sync.js', './gps.js', './profile.js', './drive-config.js', './drive.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
