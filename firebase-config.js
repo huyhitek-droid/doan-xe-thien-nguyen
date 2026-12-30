@@ -2,6 +2,7 @@
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyC23BPgoIvFIyT3Icl3MrOCB8hiIoByhXs",
   authDomain: "doan-xe-thien-nguyen.firebaseapp.com",
+  databaseURL: "https://doan-xe-thien-nguyen-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "doan-xe-thien-nguyen",
   storageBucket: "doan-xe-thien-nguyen.firebasestorage.app",
   messagingSenderId: "1043432576548",

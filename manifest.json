@@ -1,7 +1,7 @@
 {
-  "name": "Đoàn Xe Thiện Nguyện — 10 Xe · 40 Người",
+  "name": "Đoàn Xe Thiện Nguyện",
   "short_name": "Đoàn Xe TN",
-  "description": "Ứng dụng điều phối đoàn xe thiện nguyện: bản đồ, đổi nhiệm vụ, bộ đàm PTT và kho ảnh chung.",
+  "description": "Xem hành trình, nơi tặng quà, bản đồ đoàn xe, nhắn tin và bộ đàm.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

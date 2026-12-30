@@ -1,6 +1,120 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===== Bản gọn: đăng nhập bằng số điện thoại đã đăng ký =====
+    function signedIn() { return request.auth != null; }
+    function ghiDanh() { return /databases/$(database)/documents/vao/$(request.auth.uid); }
+    function soCuaToi() { return /databases/$(database)/documents/so/$(get(ghiDanh()).data.so); }
+    // Số bị admin xoá thì mất quyền xem ngay.
+    function thanhVien() { return signedIn() && exists(ghiDanh()) && exists(soCuaToi()); }
+    function maDung() { return get(/databases/$(database)/documents/khoa/truongdoan).data.ma; }
+    // Đổi mã trong khoa/truongdoan thì mọi máy admin cũ mất quyền.
+    function truongDoan() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/truongdoan/$(request.auth.uid))
+        && get(/databases/$(database)/documents/truongdoan/$(request.auth.uid)).data.ma == maDung();
+    }
+
+    match /khoa/{id} {
+      allow read, write: if false;   // chỉ sửa trong Firebase Console
+    }
+    match /truongdoan/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ma'])
+        && request.resource.data.ma is string
+        && request.resource.data.ma.size() >= 10
+        && request.resource.data.ma == maDung();
+    }
+    match /vao/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['so'])
+        && request.resource.data.so is string
+        && request.resource.data.so.matches('^0[0-9]{9}$')
+        && exists(/databases/$(database)/documents/so/$(request.resource.data.so));
+    }
+    match /so/{sdt} {
+      allow get: if truongDoan() || (signedIn() && exists(ghiDanh()) && get(ghiDanh()).data.so == sdt);
+      allow list, write: if truongDoan();
+    }
+    // Trang giới thiệu: ai có link cũng đọc được. Không ghi tên hay số điện thoại vào đây.
+    match /congkhai/{id} {
+      allow read: if true;
+      allow write: if truongDoan();
+    }
+    // Người muốn đi cùng gửi đăng ký; chỉ admin đọc được.
+    function donHopLe(sdt) {
+      return signedIn() && sdt.matches('^0[0-9]{9}$')
+        && request.resource.data.keys().hasOnly(['ten', 'xe', 'uid', 'at'])
+        && request.resource.data.ten is string && request.resource.data.ten.size() > 0 && request.resource.data.ten.size() <= 60
+        && request.resource.data.xe is string && request.resource.data.xe.size() > 0 && request.resource.data.xe.size() <= 60
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && get(/databases/$(database)/documents/congkhai/chinh).data.nhan == true;
+    }
+    match /dangky/{sdt} {
+      allow create: if donHopLe(sdt);
+      allow update: if donHopLe(sdt) && resource.data.uid == request.auth.uid;
+      allow read, delete: if truongDoan();
+    }
+    match /doan/{id} {
+      allow read: if thanhVien() || truongDoan();
+      allow write: if truongDoan();
+      match /xe/{xe} {
+        allow read: if thanhVien() || truongDoan();
+        allow write: if truongDoan();
+      }
+      // Nhắn tin chung: gửi đúng tên xe mình, không sửa được tin đã gửi.
+      match /tin/{id} {
+        allow read: if thanhVien() || truongDoan();
+        allow delete: if truongDoan();
+        allow create: if request.resource.data.keys().hasOnly(['xe', 'noi', 'at', 'am', 'giay'])
+          && request.resource.data.noi is string
+          && request.resource.data.noi.size() <= 500
+          && (request.resource.data.noi.size() > 0
+            || (request.resource.data.am is string && request.resource.data.am.size() < 40
+              && request.resource.data.giay is number && request.resource.data.giay <= 61))
+          && request.resource.data.at == request.time
+          && ((request.resource.data.xe == 'truongdoan' && truongDoan())
+            || (thanhVien() && get(soCuaToi()).data.xe == request.resource.data.xe));
+      }
+      // Tiếng của tin thoại trong khung chat.
+      match /tieng/{id} {
+        allow read: if thanhVien() || truongDoan();
+        allow delete: if truongDoan();
+        allow create: if request.resource.data.keys().hasOnly(['xe', 'at', 'goi'])
+          && request.resource.data.goi is string && request.resource.data.goi.size() <= 400000
+          && request.resource.data.at == request.time
+          && ((request.resource.data.xe == 'truongdoan' && truongDoan())
+            || (thanhVien() && get(soCuaToi()).data.xe == request.resource.data.xe));
+      }
+      // Khoá kênh bộ đàm: có khoá này mới nghe và nói được.
+      match /bimat/bodam {
+        allow read: if thanhVien() || truongDoan();
+        allow write: if truongDoan();
+      }
+      match /tiendo/{xe} {
+        allow read: if thanhVien() || truongDoan();
+        allow delete: if truongDoan();
+        // Chỉ xe được giao mới báo đã nhận việc của mình.
+        allow create, update: if thanhVien() && get(soCuaToi()).data.xe == xe
+          && request.resource.data.keys().hasOnly(['viec'])
+          && request.resource.data.viec is string && request.resource.data.viec.size() < 400;
+      }
+      match /vitri/{xe} {
+        allow read: if thanhVien() || truongDoan();
+        allow delete: if truongDoan();
+        // Mỗi người chỉ gửi được vị trí của đúng xe mình.
+        allow create, update: if thanhVien() && get(soCuaToi()).data.xe == xe
+          && request.resource.data.keys().hasOnly(['lat', 'lng', 'at'])
+          && request.resource.data.lat is number && request.resource.data.lng is number
+          && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+          && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+          && request.resource.data.at is number;
+      }
+    }
+
+    // ===== App cũ =====
     // Không cho liệt kê các chuyến: phải biết đúng mã chuyến (trong link mời) mới vào được.
     match /trips/{tripId} {
       allow get, create, update: if request.auth != null && tripId.size() >= 16;

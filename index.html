@@ -1,1867 +1,1461 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Đoàn Xe Thiện Nguyện — 10 Xe · 40 Người</title>
-  <meta name="theme-color" content="#115e59" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Đoàn Xe TN" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    html, body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #e2e8f0;
-      margin: 0;
-      padding: 0;
-      color: #0f172a;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .app-shell {
-      max-width: 520px;
-      margin: 0 auto;
-      min-height: 100vh;
-      background: #f8fafc;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
-    }
-    @media (max-width: 540px) {
-      .app-shell { max-width: 100%; box-shadow: none; }
-    }
-    .leaflet-container {
-      font-family: 'Inter', sans-serif !important;
-      z-index: 1;
-      border-radius: 16px;
-    }
-    .vehicle-pin {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 34px;
-      height: 34px;
-      border-radius: 9999px;
-      font-weight: 800;
-      font-size: 11px;
-      color: #ffffff;
-      border: 2.5px solid #ffffff;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
-      transition: transform 0.2s ease;
-    }
-    .vehicle-pin.pulse-alert {
-      animation: pinPulse 1.2s infinite;
-    }
-    @keyframes pinPulse {
-      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
-      70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
-    }
-    .ptt-btn {
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: none;
-      transition: transform 0.12s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-    }
-    .ptt-btn.recording {
-      transform: scale(0.95);
-      box-shadow: 0 0 0 14px rgba(15, 118, 110, 0.18), 0 0 0 28px rgba(15, 118, 110, 0.08);
-    }
-    .wave-bar {
-      width: 4px;
-      border-radius: 999px;
-      background: #0f766e;
-      animation: wave 0.9s ease-in-out infinite;
-    }
-    @keyframes wave {
-      0%, 100% { height: 8px; }
-      50% { height: 28px; }
-    }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5c55">
+<title>Đoàn Xe Thiện Nguyện</title>
+<meta name="claude:search" content="App đoàn xe thiện nguyện trên điện thoại. Thành viên nhập số điện thoại đã đăng ký để xem mọi xe trên bản đồ và trên hành trình. Admin có trang riêng để thêm, sửa, xoá xe, số điện thoại và điểm dừng.">
+<meta property="og:title" content="Đoàn Xe Thiện Nguyện">
+<meta property="og:description" content="Xem hành trình, nơi tặng quà và đăng ký đi cùng đoàn.">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { color-scheme: light; --teal: #2f7269; --tealdark: #245a53; --ink: #18211f; --soft: #56645f; --line: #d5dfdc; --coral: #c9512d; }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 16px/1.45 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; background: #eef4f3; color: var(--ink); }
+  button, input, select { font: inherit; }
+  svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  .gate { min-height: 100vh; padding: 24px 20px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  h1 { font-size: 26px; line-height: 1.2; }
+  h2 { font-size: 18px; text-transform: uppercase; margin: 26px 0 12px; }
+  .muted { color: var(--soft); }
+  textarea { width: 100%; min-height: 110px; padding: 10px 12px; margin-top: 4px; font: inherit; border: 1px solid #9fb0ac; border-radius: 10px; background: #fff; color: inherit; resize: vertical; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; }
+  .check input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--teal); }
+  .hero { position: relative; overflow: hidden; color: #fff; padding: 34px 0 230px; background: linear-gradient(#1c4a45 0, #2c6b62 45%, #d9905f 82%, #efb47c 100%); }
+  .hero .wrap { position: relative; z-index: 3; padding: 0 20px; }
+  .hero h1 { font-size: clamp(34px, 10vw, 46px); line-height: 1.08; margin: 6px 0 12px; text-wrap: balance; }
+  .hero .when { font-size: 18px; font-weight: 700; }
+  .hero .left { display: inline-block; margin-top: 14px; background: #fff; color: #8f2f14; border-radius: 99px; padding: 6px 16px; font-weight: 700; }
+  .hero .left:empty { display: none; }
+  .hill, .road { position: absolute; left: 0; width: calc(100% + 800px); background-repeat: repeat-x; animation: pass 60s linear infinite; }
+  .hill.far { bottom: 70px; height: 140px; background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='140'%20viewBox='0%200%20800%20140'%3E%3Cpath%20fill='%235d8f80'%20d='M0%2090C90%2020%20170%2020%20260%2070S420%20110%20520%2050%20700%2030%20800%2090V140H0Z'/%3E%3C/svg%3E"); }
+  .hill.near { bottom: 44px; height: 110px; background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='800'%20height='110'%20viewBox='0%200%20800%20110'%3E%3Cpath%20fill='%232b625a'%20d='M0%2060C120%2010%20220%2090%20340%2050S560%2010%20640%2050%20740%2080%20800%2060V110H0Z'/%3E%3C/svg%3E"); animation-duration: 26s; }
+  .road { bottom: 0; height: 50px; background: linear-gradient(#39423f, #39423f); }
+  .road::after { content: ""; position: absolute; inset: 27px 0 auto; height: 4px; background: repeating-linear-gradient(90deg, #f3e3c4 0 40px, transparent 40px 80px); animation: dash .9s linear infinite; }
+  .road { animation: none; width: 100%; overflow: hidden; }
+  .road::after { width: calc(100% + 80px); }
+  .sun { position: absolute; right: 12%; bottom: 120px; width: 84px; height: 84px; border-radius: 50%; background: #ffdca0; box-shadow: 0 0 60px 20px #ffcf8a88; animation: rise 2.4s ease-out both; }
+  .convoy { position: absolute; z-index: 2; bottom: 24px; left: 50%; display: flex; gap: 16px; align-items: flex-end; width: max-content; margin-left: -178px; animation: drive 2.6s cubic-bezier(.2,.7,.3,1) both; }
+  .convoy svg { width: 108px; height: 62px; animation: bob 1.1s ease-in-out infinite; }
+  .convoy svg:nth-child(2) { animation-delay: .35s; } .convoy svg:nth-child(3) { animation-delay: .7s; }
+  .wheel { transform-box: fill-box; transform-origin: center; animation: spin .7s linear infinite; }
+  @keyframes pass { to { transform: translateX(-800px); } }
+  @keyframes dash { to { transform: translateX(-80px); } }
+  @keyframes drive { from { transform: translateX(-110vw); } }
+  @keyframes rise { from { transform: translateY(90px); opacity: 0; } }
+  @keyframes bob { 50% { transform: translateY(-2px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #intro .body { padding: 24px 20px 130px; }
+  #intro h2 { font-size: 22px; text-transform: none; margin: 34px 0 14px; }
+  #iText { font-size: 18px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+  .facts { display: flex; margin-top: 22px; border-block: 1px solid #bcd3ce; }
+  .facts div { flex: 1; padding: 14px 6px; text-align: center; }
+  .facts div + div { border-left: 1px solid #bcd3ce; }
+  .facts strong { display: block; font-size: 32px; line-height: 1.1; color: var(--tealdark); }
+  .facts span { font-size: 14px; color: var(--soft); }
+  .way { position: relative; padding-left: 40px; }
+  .way::before, .way::after { content: ""; position: absolute; left: 13px; top: 10px; width: 4px; border-radius: 2px; }
+  .way::before { bottom: 10px; background: #c5d9d5; }
+  .way::after { height: calc((100% - 20px) * var(--p, 0)); background: var(--teal); }
+  .way > i { position: absolute; z-index: 1; left: 0; top: calc(10px + (100% - 20px) * var(--p, 0)); width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; background: var(--coral); display: grid; place-items: center; color: #fff; box-shadow: 0 0 0 4px #eef4f3; }
+  .way > i svg { width: 18px; height: 18px; }
+  .way li { padding: 4px 0 22px; }
+  .way li:last-child { padding-bottom: 4px; }
+  .way time { display: block; font-weight: 700; color: var(--tealdark); }
+  .way b { font-size: 19px; }
+  .way p { color: var(--soft); }
+  .way .give > div { background: #fff; border: 1px solid #edc4b5; border-radius: 14px; padding: 12px 14px; }
+  .way .give p { color: var(--ink); }
+  .ticks li { display: flex; gap: 10px; padding: 7px 0; font-size: 17px; }
+  .ticks svg { color: var(--teal); margin-top: 3px; stroke-width: 3; }
+  .go { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; background: #fffffff2; border-top: 1px solid var(--line); }
+  .go .wrap { display: flex; gap: 10px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .go .btn { margin: 0; flex: 1; }
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { #intro *, #intro *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+  .gift { display: inline-block; background: var(--coral); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 700; margin-left: 8px; vertical-align: 1px; }
+  .sent { background: #ddefeb; border-radius: 12px; padding: 14px 16px; margin-top: 16px; }
+  header { position: sticky; top: 0; z-index: 20; background: var(--teal); color: #fff; }
+  header .wrap { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+  header h1 { font-size: 18px; text-transform: uppercase; }
+  header p { color: #dcece9; font-size: 14px; }
+  header .grow { flex: 1; min-width: 0; }
+  .role { background: #fbe9cf; color: #8a4710; border-radius: 99px; padding: 5px 12px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  header button { border: 0; background: none; color: #fff; padding: 10px; margin: -10px; min-width: 44px; min-height: 44px; cursor: pointer; }
+  #body { padding: 16px 16px 110px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px #1b3b3514; margin-bottom: 12px; }
+  .trip { background: #e2f1ee; border-color: #9cc7bf; }
+  .trip strong { display: block; font-size: 20px; line-height: 1.3; }
+  label { display: block; font-weight: 600; font-size: 14px; margin-top: 12px; }
+  input, select { width: 100%; height: 48px; padding: 0 12px; margin-top: 4px; font-size: 16px; border: 1px solid #9fb0ac; border-radius: 10px; background: #fff; color: inherit; }
+  :focus-visible { outline: 3px solid #e0a52f; outline-offset: 2px; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 12px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-top: 14px; padding: 8px 14px; border: 2px solid var(--teal); border-radius: 10px; background: var(--teal); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .btn.coral { background: var(--coral); border-color: var(--coral); }
+  .btn.light { background: #fff; color: var(--tealdark); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .text { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--tealdark); font-weight: 600; padding: 8px 0; min-height: 44px; cursor: pointer; }
+  .danger { color: #b3261e; }
+  .error { color: #b3261e; font-weight: 600; margin-top: 10px; }
+  .error:empty { display: none; }
+  .ok { color: var(--tealdark); }
+  .row { display: flex; gap: 0 20px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chips button { border: 1px solid #b9c7c3; background: #fff; color: inherit; border-radius: 99px; padding: 8px 14px; min-height: 44px; font-weight: 500; cursor: pointer; }
+  .chips button[aria-pressed=true] { background: #ddefeb; border: 2px solid var(--teal); font-weight: 700; }
+  .carrow { display: flex; gap: 12px; }
+  .carrow > div:first-child { flex: 1; min-width: 0; }
+  .carrow b { display: block; font-size: 17px; line-height: 1.3; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .line { display: flex; gap: 8px; margin-top: 4px; overflow-wrap: anywhere; }
+  .line svg { color: var(--soft); width: 18px; height: 18px; margin-top: 2px; }
+  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .badge { border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; background: #e8ecea; color: #44524e; }
+  .move { background: #daf0de; color: #1e6430; } .there { background: #dbe9fb; color: #1d4f91; } .got { background: #d5efec; color: #1c5a53; }
+  .wait { background: #fcefcf; color: #7a5200; }
+  .mini { border: 1px solid var(--line); border-radius: 8px; background: #e6f0ea; width: 92px; height: 68px; padding: 0; cursor: pointer; display: block; }
+  .card.me { border: 2px solid var(--teal); }
+  ol, ul { list-style: none; padding: 0; }
+  details { margin-top: 8px; border-top: 1px solid #b4d3cd; }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary i { font-style: normal; color: var(--tealdark); white-space: nowrap; font-size: 15px; }
+  details .less, details[open] .more { display: none; }
+  details[open] .less { display: inline; }
+  .stop { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 0; border-top: 1px solid #cbe0db; }
+  .stop > div { flex: 1; min-width: 0; line-height: 1.3; }
+  .stop p { font-size: 14px; color: var(--soft); }
+  .num { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 14px; font-weight: 700; }
+  .stop.goal .num { background: var(--coral); }
+  .stop a, .stop .text { color: var(--tealdark); font-weight: 600; font-size: 15px; padding: 11px 0; white-space: nowrap; }
+  .map { border-radius: 14px; background: #dfe9e6; z-index: 0; }
+  #map { height: calc(100vh - 250px); min-height: 360px; }
+  .msgs { height: min(56vh, 520px); min-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+  .msg { align-self: flex-start; max-width: 86%; background: #edf2f1; border-radius: 12px; padding: 8px 12px; overflow-wrap: anywhere; }
+  .msg small { display: block; font-size: 13px; color: var(--soft); }
+  .msg.boss { background: #fbe9cf; }
+  .msg.own { align-self: flex-end; background: #d3ebe6; }
+  .msg:first-child { margin-top: auto; }
+  .pair { display: flex; gap: 10px; }
+  .pair .btn { flex: 1; min-width: 0; margin-top: 12px; padding: 8px; font-size: 16px; }
+  #tab-chat h2 { margin-top: 18px; }
+  #tab-chat .card { padding: 12px; }
+  .say { display: flex; gap: 8px; margin-top: 12px; }
+  .say input { flex: 1; min-width: 0; margin: 0; height: 54px; font-size: 17px; }
+  .say button { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border: 0; border-radius: 10px; background: var(--teal); color: #fff; cursor: pointer; }
+  .talk { width: 100%; min-height: 64px; margin-top: 10px; border: 0; border-radius: 12px; background: var(--coral); color: #fff; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .talk.on { background: #8f2f14; box-shadow: 0 0 0 5px #f1c3b4; }
+  .talk svg.i { width: 26px; height: 26px; pointer-events: none; }
+  .talk span { pointer-events: none; }
+  .say #noteMic { background: #fff; color: var(--tealdark); border: 1px solid var(--teal); }
+  #noteBar { align-items: center; background: #ddefeb; border-radius: 10px; padding: 0 0 0 14px; font-weight: 700; }
+  #noteBar p { flex: 1; min-width: 0; }
+  #noteBar .text { padding: 0 10px; }
+  .play { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: var(--tealdark); font-weight: 700; padding: 0; cursor: pointer; }
+  .talk.busy { background: #6d7b78; }
+  #air { background: #fbe9cf; color: #6b3608; font-weight: 700; text-align: center; padding: 8px 16px; }
+  .radio { border: 1px solid var(--teal); background: #fff; color: var(--tealdark); border-radius: 99px; padding: 8px 14px; min-height: 44px; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .radio[aria-pressed=true] { background: var(--teal); color: #fff; }
+  #toChat { position: relative; margin-right: 0; }
+  #unread { position: absolute; top: 0; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--coral); font-size: 13px; font-weight: 700; line-height: 20px; }
+  .one #body { padding-bottom: 32px; }
+  .one #map { height: 300px; min-height: 0; }
+  #pickMap { height: 280px; margin: 8px 0; }
+  .leaflet-tooltip-pane { z-index: 550; }
+  .pin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--coral); color: #fff; border: 2px solid #fff; font: 700 14px system-ui, sans-serif; box-shadow: 0 1px 4px #0006; }
+  .pin.me { background: var(--teal); width: 40px; height: 40px; outline: 3px solid #e0a52f; }
+  .pin.old { background: #6d7b78; }
+  .stopname { background: #fff; border: 0; border-radius: 6px; padding: 1px 6px; font: 600 12px system-ui, sans-serif; color: var(--ink); }
+  .nums { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); text-align: center; }
+  .nums strong { display: block; font-size: 30px; line-height: 1.2; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #fff; border-top: 1px solid var(--line); }
+  nav .wrap { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; border-top: 3px solid transparent; background: none; color: #5b6865; padding: 8px 2px 10px; font-size: 13px; cursor: pointer; }
+  nav button[aria-current=page] { color: var(--tealdark); border-top-color: var(--teal); font-weight: 700; }
+  nav svg.i { width: 24px; height: 24px; }
+</style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="sticky top-0 z-30 bg-teal-800 text-white px-4 pt-3 pb-3 shadow-md">
-      <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-teal-600/80">
-              <i data-lucide="compass" class="w-4 h-4"></i>
-            </span>
-            <h1 class="text-sm font-bold tracking-tight truncate">Hành Trình Yêu Thương · Lâm Đồng</h1>
-          </div>
-          <p class="text-[11px] text-teal-100 mt-0.5 truncate" id="headerSubtitle">10 xe · 39/40 người · 180 thùng quà</p>
-        </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></symbol>
+  <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 2h6v4H9zM8 12h8M8 16h5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 2h9l4 4v16H6zM10 11h5M10 15h5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 3H4v18h6M15 7l5 5-5 5M20 12H9"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H10l-5 4v-4H4z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 6L20 6"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M3 16v-4l3-6h9l4 5 2 1v4zM3 12h16"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
 
-        <button id="networkToggleBtn" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 active:scale-95 transition">
-          <span id="networkDot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
-          <span id="networkLabel">Trực tuyến</span>
-        </button>
-      </div>
-
-      <!-- Role / Vehicle Switcher -->
-      <div class="mt-2.5 flex items-center gap-2">
-        <div class="relative flex-1">
-          <select id="activeActorSelect" class="w-full appearance-none bg-teal-900/60 border border-teal-600/60 text-white text-xs font-medium rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-amber-300">
-          </select>
-          <i data-lucide="chevron-down" class="w-4 h-4 text-teal-200 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"></i>
-        </div>
-        <button id="roleModeBtn" class="shrink-0 px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-semibold border border-white/20 transition" title="Chuyển nhanh quyền Trưởng xe / Thành viên">
-          Trưởng xe
-        </button>
-      </div>
-
-      <!-- Pinned Broadcast Banner -->
-      <div id="broadcastBar" class="mt-2.5 bg-amber-400 text-slate-900 rounded-xl px-3 py-2 flex items-start gap-2 shadow-sm">
-        <i data-lucide="megaphone" class="w-4 h-4 shrink-0 mt-0.5 text-amber-900"></i>
-        <p id="broadcastText" class="text-[11px] leading-snug font-semibold flex-1"></p>
-        <button id="editBroadcastBtn" class="hidden shrink-0 text-[10px] font-bold underline text-amber-950">Sửa</button>
-      </div>
-    </header>
-
-    <!-- Active SOS Alert Banner (hidden when none) -->
-    <div id="sosActiveBanner" class="hidden bg-red-600 text-white px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 min-w-0">
-        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 animate-bounce"></i>
-        <span id="sosActiveText" class="font-semibold truncate"></span>
-      </div>
-      <button id="resolveSosBtn" class="shrink-0 bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg font-bold text-[11px]">Đã hỗ trợ</button>
+<main id="intro" hidden>
+  <div class="hero">
+    <div class="wrap">
+      <p id="iGroup"></p>
+      <h1 id="iName"></h1>
+      <p class="when" id="iWhen"></p>
+      <p class="left" id="iLeft"></p>
     </div>
-
-    <!-- Main Scroll Area -->
-    <main class="flex-1 overflow-y-auto pb-24 px-3.5 pt-3.5 space-y-3.5">
-      <!-- TAB 1: MAP -->
-      <section id="tab-map" class="tab-panel space-y-3">
-        <!-- Gap Alert Card -->
-        <div id="gapAlertCard" class="rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm"></div>
-        <button id="gpsShareBtn" class="w-full py-2.5 rounded-2xl text-xs font-extrabold bg-teal-700 text-white active:scale-95">Chia sẻ GPS xe tôi</button>
-
-        <!-- Leaflet Map Container -->
-        <div class="relative bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
-          <div id="convoyMap" class="w-full h-80 rounded-xl"></div>
-          <div class="absolute top-3.5 right-3.5 z-[400] flex flex-col gap-2">
-            <button id="simMoveBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/95 text-slate-800 border border-slate-200 shadow-md active:scale-95">
-              <i data-lucide="play" class="w-3.5 h-3.5 text-teal-700"></i>
-              <span id="simMoveLabel">Mô phỏng chạy</span>
-            </button>
-            <button id="fitRouteBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/95 text-slate-700 border border-slate-200 shadow-md active:scale-95">
-              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-              <span>Toàn tuyến</span>
-            </button>
-          </div>
-          <button id="sosOpenBtn" class="absolute bottom-4 right-4 z-[400] inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-lg active:scale-95">
-            <i data-lucide="siren" class="w-4 h-4"></i>
-            <span>SOS</span>
-          </button>
-        </div>
-
-        <!-- Route Stops Strip -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wide">Lộ trình điểm dừng</h2>
-            <span class="text-[11px] text-slate-500 font-medium">TP.HCM → Di Linh</span>
-          </div>
-          <div id="routeStopsList" class="space-y-2"></div>
-        </div>
-
-        <!-- Selected Vehicle Mini Card -->
-        <div id="selectedVehicleCard" class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm"></div>
-      </section>
-
-      <!-- TAB 2: TASKS & SWAP -->
-      <section id="tab-tasks" class="tab-panel hidden space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="inline-flex bg-slate-200/80 p-1 rounded-xl">
-            <button id="subTabMyTasks" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-800 shadow-sm">Xe của tôi</button>
-            <button id="subTabAllTasks" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Toàn đoàn</button>
-          </div>
-          <button id="openSwapModalBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm active:scale-95">
-            <i data-lucide="repeat-2" class="w-3.5 h-3.5"></i>
-            <span>Đổi nhiệm vụ / San quà</span>
-          </button>
-        </div>
-
-        <!-- Pending Swaps Banner -->
-        <div id="pendingSwapsContainer" class="space-y-2"></div>
-
-        <!-- My Vehicle Tasks View -->
-        <div id="myTasksView" class="space-y-3"></div>
-
-        <!-- All Vehicles Tasks View -->
-        <div id="allTasksView" class="hidden space-y-2.5"></div>
-
-        <!-- Handover Log -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
-          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Nhật ký bàn giao gần đây</h3>
-          <div id="swapLogList" class="space-y-1.5 text-xs text-slate-600"></div>
-        </div>
-      </section>
-
-      <!-- TAB 3: PTT WALKIE-TALKIE -->
-      <section id="tab-ptt" class="tab-panel hidden space-y-3">
-        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="inline-flex bg-slate-100 p-1 rounded-xl flex-1">
-              <button id="pttChanDrivers" class="flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm">Tài xế (10 xe)</button>
-              <button id="pttChanAll" class="flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600">Cả đoàn (~40)</button>
-            </div>
-            <button id="wakeLockBtn" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-700 bg-slate-50">
-              <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i>
-              <span id="wakeLockLabel">Giữ sáng</span>
-            </button>
-          </div>
-
-          <div id="pttRoleNotice" class="text-[11px] px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-100 font-medium"></div>
-
-          <!-- Big Hold-To-Talk Control -->
-          <div class="flex flex-col items-center py-4">
-            <div id="pttWaveContainer" class="h-8 flex items-center gap-1.5 mb-3 opacity-0 transition-opacity">
-              <span class="wave-bar" style="animation-delay:0.0s"></span>
-              <span class="wave-bar" style="animation-delay:0.15s"></span>
-              <span class="wave-bar" style="animation-delay:0.3s"></span>
-              <span class="wave-bar" style="animation-delay:0.1s"></span>
-              <span class="wave-bar" style="animation-delay:0.25s"></span>
-              <span class="wave-bar" style="animation-delay:0.05s"></span>
-              <span class="wave-bar" style="animation-delay:0.2s"></span>
-            </div>
-
-            <button id="pttHoldBtn" class="ptt-btn w-36 h-36 rounded-full bg-teal-700 hover:bg-teal-800 text-white flex flex-col items-center justify-center shadow-xl border-4 border-teal-100">
-              <i data-lucide="mic" class="w-10 h-10 mb-1"></i>
-              <span id="pttBtnText" class="text-xs font-extrabold tracking-wide uppercase">Giữ để nói</span>
-              <span id="pttTimer" class="text-[11px] text-teal-100 font-mono mt-0.5">Tối đa 20s</span>
-            </button>
-
-            <p id="pttStatusLine" class="mt-3 text-[11px] font-medium text-slate-500 text-center">Sẵn sàng · Chống nói đè đang bật (1 người/lượt)</p>
-          </div>
-        </div>
-
-        <!-- Recent Clips -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Tin thoại gần nhất</h3>
-            <span class="text-[10px] text-slate-400">Tự dọn sau 48h</span>
-          </div>
-          <div id="pttClipsList" class="space-y-2"></div>
-        </div>
-      </section>
-
-      <!-- TAB 4: SHARED MEDIA / GALLERY -->
-      <section id="tab-media" class="tab-panel hidden space-y-3">
-        <!-- Storage & Upload Header -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Kho ảnh chung Google Drive</h2>
-              <p id="mediaStatsText" class="text-[11px] text-slate-500"></p>
-            </div>
-            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm active:scale-95">
-              <i data-lucide="camera" class="w-4 h-4"></i>
-              <span>Tải ảnh lên</span>
-              <input id="mediaFileInput" type="file" accept="image/*" multiple class="hidden" />
-            </label>
-          </div>
-
-          <div id="offlineQueueBar" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900">
-            <span id="offlineQueueText" class="font-semibold"></span>
-            <button id="syncQueueNowBtn" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold text-[10px]">Đồng bộ</button>
-          </div>
-
-          <!-- Filter chips -->
-          <div id="mediaFilterChips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
-
-          <!-- Batch bar -->
-          <div class="flex items-center justify-between pt-1 border-t border-slate-100">
-            <button id="toggleSelectModeBtn" class="text-xs font-semibold text-teal-700 hover:underline">Chọn nhiều ảnh</button>
-            <div class="flex items-center gap-2">
-              <button id="downloadSelectedBtn" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-700 text-white text-[11px] font-bold">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span id="downloadSelectedLabel">Tải về (0)</span>
-              </button>
-              <button id="openDriveFolderBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">
-                <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
-                <span>Mở Drive gốc</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Photo Grid -->
-        <div id="mediaGrid" class="grid grid-cols-2 gap-2.5"></div>
-      </section>
-
-      <!-- TAB 5: CONVOY LIST & ROLL-CALL -->
-      <section id="tab-convoy" class="tab-panel hidden space-y-3">
-        <div class="grid grid-cols-3 gap-2">
-          <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">
-            <div class="text-lg font-extrabold text-teal-800" id="statVehicles">10</div>
-            <div class="text-[11px] text-slate-500 font-medium">Xe tham gia</div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">
-            <div class="text-lg font-extrabold text-emerald-700" id="statPax">39/40</div>
-            <div class="text-[11px] text-slate-500 font-medium">Điểm danh</div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">
-            <div class="text-lg font-extrabold text-amber-600" id="statGifts">180</div>
-            <div class="text-[11px] text-slate-500 font-medium">Thùng quà</div>
-          </div>
-        </div>
-
-        <div id="convoyList" class="space-y-2.5"></div>
-      </section>
-    </main>
-
-    <!-- Bottom Navigation -->
-    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5 flex items-center justify-around shadow-[0_-6px_20px_rgba(15,23,42,0.06)]">
-      <button data-tab="map" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-teal-700 bg-teal-50">
-        <i data-lucide="map-pinned" class="w-5 h-5"></i>
-        <span class="text-[10px] font-bold">Bản đồ</span>
-      </button>
-      <button data-tab="tasks" class="nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
-        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
-        <span class="text-[10px] font-semibold">Nhiệm vụ</span>
-        <span id="navSwapBadge" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
-      </button>
-      <button data-tab="ptt" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
-        <i data-lucide="radio" class="w-5 h-5"></i>
-        <span class="text-[10px] font-semibold">Bộ đàm</span>
-      </button>
-      <button data-tab="media" class="nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
-        <i data-lucide="images" class="w-5 h-5"></i>
-        <span class="text-[10px] font-semibold">Kho ảnh</span>
-        <span id="navQueueBadge" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
-      </button>
-      <button data-tab="convoy" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
-        <i data-lucide="users" class="w-5 h-5"></i>
-        <span class="text-[10px] font-semibold">Đoàn</span>
-      </button>
-    </nav>
-
-    <!-- MODAL: Task Swap / Gift Transfer -->
-    <div id="swapModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-slate-900">Đổi nhiệm vụ / San thùng quà</h3>
-          <button id="closeSwapModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button id="swapTypeTaskBtn" class="py-2 rounded-xl text-xs font-bold bg-teal-700 text-white">Chuyển nhiệm vụ</button>
-          <button id="swapTypeGiftBtn" class="py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">San thùng quà</button>
-        </div>
-
-        <div class="space-y-2.5 text-xs">
-          <div>
-            <label class="font-semibold text-slate-700 block mb-1">Xe chuyển đi</label>
-            <select id="swapFromSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
-          </div>
-
-          <div id="swapTaskWrap">
-            <label class="font-semibold text-slate-700 block mb-1">Chọn nhiệm vụ cần chuyển</label>
-            <select id="swapTaskSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
-          </div>
-
-          <div id="swapGiftWrap" class="hidden">
-            <label class="font-semibold text-slate-700 block mb-1">Số thùng quà san sang xe khác</label>
-            <input id="swapGiftInput" type="number" min="1" value="5" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
-            <p id="swapGiftHint" class="text-[11px] text-slate-500 mt-1"></p>
-          </div>
-
-          <div>
-            <label class="font-semibold text-slate-700 block mb-1">Xe nhận bàn giao</label>
-            <select id="swapToSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
-          </div>
-
-          <div>
-            <label class="font-semibold text-slate-700 block mb-1">Lý do ngắn gọn</label>
-            <input id="swapReasonInput" type="text" placeholder="VD: Xe đầy cốp / dừng kiểm tra lốp..." class="w-full rounded-xl border border-slate-300 px-3 py-2" />
-          </div>
-        </div>
-
-        <button id="submitSwapBtn" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">Gửi yêu cầu xác nhận 2 chiều</button>
-      </div>
+    <div aria-hidden="true">
+      <div class="sun"></div><div class="hill far"></div><div class="hill near"></div><div class="road"></div>
+      <div class="convoy"><svg viewBox="0 0 108 62"><rect x="7" y="12" width="17" height="17" fill="#f2c14e"/><path d="M14 12h3v17h-3z" fill="#c9512d"/><rect x="26" y="16" width="16" height="13" fill="#e9eef0"/><path d="M32 16h3v13h-3z" fill="#2f7269"/><path d="M3 48V29h46l3-15q1-3 4-3h18q4 0 6 3l8 13 12 3q4 1 4 5v13z" fill="#c9512d"/><path d="M56 27l2-10h15l6 10z" fill="#33333d"/><path d="M98 33h6v5h-6z" fill="#ffd27a"/><circle cx="24" cy="50" r="10" fill="#20282a"/><g class="wheel"><circle cx="24" cy="50" r="5.5" fill="#cfd8d6"/><path d="M24 44.500v11M18.5 50h11" stroke="#5a6664" stroke-width="1.600"/></g><circle cx="84" cy="50" r="10" fill="#20282a"/><g class="wheel"><circle cx="84" cy="50" r="5.5" fill="#cfd8d6"/><path d="M84 44.500v11M78.5 50h11" stroke="#5a6664" stroke-width="1.600"/></g></svg><svg viewBox="0 0 108 62"><path d="M3 48V11q0-5 5-5h66q5 0 8 4l14 20 5 3q3 2 3 6v9z" fill="#f2c14e"/><path d="M76 13l12 17H70V13zM12 13h22v14H12zM39 13h24v14H39z" fill="#33504d"/><path d="M98 36h6v5h-6z" fill="#fff1cf"/><circle cx="24" cy="50" r="10" fill="#20282a"/><g class="wheel"><circle cx="24" cy="50" r="5.5" fill="#cfd8d6"/><path d="M24 44.500v11M18.5 50h11" stroke="#5a6664" stroke-width="1.600"/></g><circle cx="84" cy="50" r="10" fill="#20282a"/><g class="wheel"><circle cx="84" cy="50" r="5.5" fill="#cfd8d6"/><path d="M84 44.500v11M78.5 50h11" stroke="#5a6664" stroke-width="1.600"/></g></svg><svg viewBox="0 0 108 62"><path d="M4 48V34q0-4 5-5l14-3L36 12q2-2 5-2h36q4 0 6 3l8 14 9 3q4 1 4 5v13z" fill="#fff"/><path d="M31 26l9-10h15v10zM60 16h15l7 10H60z" fill="#33504d"/><path d="M98 33h6v5h-6z" fill="#ffd27a"/><circle cx="26" cy="50" r="10" fill="#20282a"/><g class="wheel"><circle cx="26" cy="50" r="5.5" fill="#cfd8d6"/><path d="M26 44.500v11M20.5 50h11" stroke="#5a6664" stroke-width="1.600"/></g><circle cx="84" cy="50" r="10" fill="#20282a"/><g class="wheel"><circle cx="84" cy="50" r="5.5" fill="#cfd8d6"/><path d="M84 44.500v11M78.5 50h11" stroke="#5a6664" stroke-width="1.600"/></g></svg></div>
     </div>
-
-    <!-- MODAL: SOS -->
-    <div id="sosModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 text-red-600">
-            <i data-lucide="siren" class="w-5 h-5"></i>
-            <h3 class="text-sm font-extrabold">Phát tín hiệu SOS khẩn cấp</h3>
-          </div>
-          <button id="closeSosModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-
-        <div class="space-y-2.5 text-xs">
-          <div>
-            <label class="font-semibold text-slate-700 block mb-1">Xe gặp sự cố</label>
-            <select id="sosVehicleSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
-          </div>
-          <div>
-            <label class="font-semibold text-slate-700 block mb-1">Tình huống</label>
-            <select id="sosTypeSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
-              <option value="Hỏng xe / xịt lốp">Hỏng xe / xịt lốp</option>
-              <option value="Hết xăng / cảnh báo máy">Hết xăng / cảnh báo máy</option>
-              <option value="Cần hỗ trợ y tế">Cần hỗ trợ y tế</option>
-              <option value="Lạc đoàn / rẽ nhầm">Lạc đoàn / rẽ nhầm</option>
-            </select>
-          </div>
-          <div>
-            <label class="font-semibold text-slate-700 block mb-1">Ghi chú vị trí / tình trạng</label>
-            <input id="sosNoteInput" type="text" placeholder="VD: Dừng bên phải cách chân đèo 500m" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
-          </div>
-        </div>
-
-        <button id="submitSosBtn" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-sm">Báo khẩn toàn đoàn & Ghim tọa độ</button>
-      </div>
-    </div>
-
-    <!-- MODAL: Broadcast Edit (BTC) -->
-    <div id="broadcastModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-md rounded-3xl p-4 space-y-3 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-slate-900">Cập nhật thông báo ghim (BTC)</h3>
-          <button id="closeBroadcastModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <textarea id="broadcastInput" rows="3" class="w-full rounded-xl border border-slate-300 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
-        <button id="saveBroadcastBtn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-extrabold">Ghim lên đầu toàn đoàn</button>
-      </div>
-    </div>
-
-    <div id="vehicleModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl p-4 space-y-2 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-slate-900">Sửa thông tin xe</h3>
-          <button id="closeVehicleModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600">✕</button>
-        </div>
-        <label class="block text-[11px] font-bold text-slate-600">Tên xe
-          <input id="edit_name" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
-        </label>
-        <label class="block text-[11px] font-bold text-slate-600">Biển số
-          <input id="edit_plate" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
-        </label>
-        <label class="block text-[11px] font-bold text-slate-600">Trưởng xe
-          <input id="edit_leader" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
-        </label>
-        <label class="block text-[11px] font-bold text-slate-600">Số điện thoại
-          <input id="edit_phone" type="tel" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
-        </label>
-        <label class="block text-[11px] font-bold text-slate-600">Thành viên (cách nhau bằng dấu phẩy)
-          <input id="edit_members" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
-        </label>
-        <label class="block text-[11px] font-bold text-slate-600">Số chỗ (1–7)
-          <input id="edit_maxPax" type="number" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
-        </label>
-        <button id="saveVehicleBtn" class="w-full py-2.5 rounded-xl bg-teal-700 text-white text-xs font-extrabold">Lưu</button>
-      </div>
-    </div>
-
-    <!-- Toast -->
-    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[1000] max-w-[90vw] px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-xl"></div>
   </div>
+  <div class="wrap body">
+    <p id="iText"></p>
+    <div id="iFacts" class="facts"></div>
+    <section id="iWay"><h2>Lịch trình</h2><div class="way" id="way"><i aria-hidden="true"><svg class="i"><use href="#i-car"/></svg></i><ol id="iRoute"></ol></div></section>
+    <section id="iCare"><h2>Đoàn lo cho bạn</h2><ul id="iCareList" class="ticks"></ul></section>
+    <section id="iNeed"><h2>Bạn cần chuẩn bị</h2><ul id="iNeedList" class="ticks"></ul></section>
+    <section id="iHow"><h2>Đi cùng đoàn thế nào</h2><ul class="ticks" id="iHowList"></ul></section>
+    <div id="iSent" class="sent" hidden><b>Bạn đã gửi đăng ký</b><p id="iSentText"></p></div>
+    <p id="iClosed" class="sent" hidden>Chuyến này hiện chưa nhận đăng ký.</p>
+    <p id="demoIntro" class="muted" style="margin-top:16px" hidden>Bản xem thử, dữ liệu mẫu.</p>
+  </div>
+  <div class="go"><div class="wrap">
+    <button class="btn coral" id="toSignup">Đăng ký đi cùng</button>
+    <button class="btn light" id="toLogin">Lên đường</button>
+  </div></div>
+</main>
 
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="./firebase-config.js"></script>
-  <script src="./sync.js"></script>
-  <script src="./gps.js"></script>
-  <script src="./profile.js"></script>
-  <script src="./drive-config.js"></script>
-  <script src="./drive.js"></script>
-  <script>
-    // ---------- Grounded route stops (TP.HCM -> Dầu Giây -> Định Quán -> Bảo Lộc -> Di Linh) ----------
-    const ROUTE_STOPS = [
-      { id: 's0', name: 'TP.HCM (Điểm tập kết)', note: 'Tập trung 05:30 · Cà phê & kiểm hàng', lat: 10.8230, lng: 106.6297, status: 'done' },
-      { id: 's1', name: 'Dầu Giây (Trạm nghỉ & ăn sáng)', note: 'Dừng 30 phút · Điểm danh 10 xe', lat: 10.9428, lng: 107.1403, status: 'done' },
-      { id: 's2', name: 'Định Quán (Đổ xăng trước đèo)', note: 'Chặng hiện tại · Gom đội hình', lat: 11.1972, lng: 107.3519, status: 'current' },
-      { id: 's3', name: 'Bảo Lộc (Điểm phát quà 1)', note: 'Phát 100 phần quà · Trường tiểu học', lat: 11.5480, lng: 107.8077, status: 'upcoming' },
-      { id: 's4', name: 'Di Linh (Điểm phát quà 2)', note: 'Phát 80 phần quà · Nhà văn hóa', lat: 11.5815, lng: 108.0764, status: 'upcoming' }
-    ];
+<main id="signup" class="wrap gate" hidden>
+  <h1>Đăng ký đi cùng đoàn</h1>
+  <p class="muted">Thông tin sẽ gửi tới admin để cấp ID xe cho bạn.</p>
+  <form id="signupForm" novalidate>
+    <label for="uName">Họ tên</label><input id="uName" autocomplete="name" maxlength="60">
+    <label for="uCar">Xe của bạn</label><input id="uCar" placeholder="Toyota Innova, 7 chỗ" maxlength="60">
+    <label for="uPhone">Số điện thoại</label><input id="uPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">
+    <p class="muted" style="margin-top:10px;font-size:14px">Số điện thoại chỉ admin thấy. Tên và xe sẽ hiện với cả đoàn khi bạn được cấp ID.</p>
+    <p id="signupError" class="error" role="alert"></p>
+    <button class="btn coral">Gửi cho admin</button>
+  </form>
+  <button class="text" data-intro>Xem lại chuyến đi</button>
+</main>
 
-    const ROLE_META = {
-      'Dẫn đường': { color: '#0f766e', badge: 'bg-teal-100 text-teal-800' },
-      'Chở quà':   { color: '#d97706', badge: 'bg-amber-100 text-amber-800' },
-      'Hậu cần':   { color: '#2563eb', badge: 'bg-blue-100 text-blue-800' },
-      'Y tế':      { color: '#e11d48', badge: 'bg-rose-100 text-rose-800' },
-      'Media':     { color: '#7c3aed', badge: 'bg-violet-100 text-violet-800' },
-      'Chốt đoàn': { color: '#334155', badge: 'bg-slate-200 text-slate-800' }
-    };
+<main id="login" class="wrap gate" hidden>
+  <h1>Lên đường</h1>
+  <p class="muted">Nhập số điện thoại đã được admin cấp ID.</p>
+  <form id="loginForm" novalidate>
+    <label for="phone">Số điện thoại</label>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="loginError">
+    <p id="loginError" class="error" role="alert"></p>
+    <button class="btn">Vào app</button>
+  </form>
+  <p id="demoNote" class="muted" hidden>Bản xem thử, dữ liệu mẫu. Số của xe XT-01: 0909100001. Số của admin: 0909100000.</p>
+  <button class="text" data-intro>Xem lại chuyến đi</button>
+</main>
 
-    const STATUS_META = {
-      ready: { label: 'Sẵn sàng', cls: 'bg-slate-100 text-slate-700' },
-      moving: { label: 'Đang chạy', cls: 'bg-emerald-100 text-emerald-800' },
-      arrived: { label: 'Đã tới điểm', cls: 'bg-blue-100 text-blue-800' },
-      issue: { label: 'Sự cố', cls: 'bg-red-100 text-red-700' }
-    };
+<main id="code" class="wrap gate" hidden>
+  <h1>Xác nhận admin</h1>
+  <p class="muted">Máy này đăng nhập admin lần đầu nên cần mã. Lần sau chỉ cần số điện thoại.</p>
+  <form id="codeForm" novalidate>
+    <label for="codeInput">Mã admin</label>
+    <input id="codeInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="codeError">
+    <p id="codeError" class="error" role="alert"></p>
+    <button class="btn">Vào trang quản lý</button>
+  </form>
+  <button class="text" id="codeBack">Quay lại</button>
+</main>
 
-    // Initial state: 10 vehicles (~4 people/vehicle = 40 people)
-    const state = {
-      activeTab: 'map',
-      subTaskTab: 'my',
-      actor: 'btc', // 'btc' or vehicle id 'v01'..'v10'
-      roleMode: 'driver', // 'driver' or 'member' (only matters when actor !== 'btc')
-      online: true,
-      simMoving: false,
-      broadcastText: 'Đoàn đang gom đội hình tại Định Quán. Nghỉ 15 phút kiểm tra lốp & xăng trước khi lên đèo Bảo Lộc!',
-      selectedVehicleId: 'v01',
-      sosAlert: null,
-      vehicles: [
-        { id: 'v01', code: 'X01', name: 'Xe 01 · Bán tải Triton', plate: '51C-812.01', role: 'Dẫn đường', leader: 'Anh Minh Quân', phone: '0909100001', members: ['Minh Quân', 'Thu Hà', 'Đức Anh', 'Hải Nam'], maxPax: 4, checkedInPax: 4, giftBoxes: 10, lat: 11.2015, lng: 107.3585, status: 'moving' },
-        { id: 'v02', code: 'X02', name: 'Xe 02 · Ford Everest', plate: '51K-421.02', role: 'Hậu cần', leader: 'Chị Lan Anh', phone: '0909100002', members: ['Lan Anh', 'Bảo Ngọc', 'Trung Kiên', 'Hoài Phương'], maxPax: 4, checkedInPax: 4, giftBoxes: 12, lat: 11.1985, lng: 107.3540, status: 'moving' },
-        { id: 'v03', code: 'X03', name: 'Xe 03 · Hilux', plate: '51D-335.03', role: 'Chở quà', leader: 'Anh Hoàng Sơn', phone: '0909100003', members: ['Hoàng Sơn', 'Quốc Bảo', 'Ngọc Diệp', 'Minh Trí'], maxPax: 4, checkedInPax: 4, giftBoxes: 30, lat: 11.1960, lng: 107.3502, status: 'moving' },
-        { id: 'v04', code: 'X04', name: 'Xe 04 · Ranger Wildtrak', plate: '51D-609.04', role: 'Chở quà', leader: 'Anh Tuấn Kiệt', phone: '0909100004', members: ['Tuấn Kiệt', 'Phương Vy', 'Khánh Duy', 'Thanh Tú'], maxPax: 4, checkedInPax: 4, giftBoxes: 30, lat: 11.1932, lng: 107.3465, status: 'moving' },
-        { id: 'v05', code: 'X05', name: 'Xe 05 · Fortuner', plate: '51H-774.05', role: 'Chở quà', leader: 'Chị Mỹ Linh', phone: '0909100005', members: ['Mỹ Linh', 'Văn Hùng', 'Thùy Dương', 'Gia Huy'], maxPax: 4, checkedInPax: 4, giftBoxes: 24, lat: 11.1905, lng: 107.3430, status: 'moving' },
-        { id: 'v06', code: 'X06', name: 'Xe 06 · Pajero Sport', plate: '51G-912.06', role: 'Y tế', leader: 'BS. Thanh Tâm', phone: '0909100006', members: ['Thanh Tâm', 'Ngọc Hân', 'Hoàng Long', 'Yến Nhi'], maxPax: 4, checkedInPax: 4, giftBoxes: 10, lat: 11.1870, lng: 107.3398, status: 'moving' },
-        { id: 'v07', code: 'X07', name: 'Xe 07 · Navara', plate: '51C-208.07', role: 'Chở quà', leader: 'Anh Quốc Việt', phone: '0909100007', members: ['Quốc Việt', 'Ánh Tuyết', 'Công Minh', 'Mai Anh'], maxPax: 4, checkedInPax: 4, giftBoxes: 28, lat: 11.1835, lng: 107.3368, status: 'moving' },
-        { id: 'v08', code: 'X08', name: 'Xe 08 · Carnival', plate: '51K-515.08', role: 'Media', leader: 'Anh Nhật Hào', phone: '0909100008', members: ['Nhật Hào', 'Khả Như', 'Đình Phong', 'Tường Vy'], maxPax: 4, checkedInPax: 3, giftBoxes: 8, lat: 11.1800, lng: 107.3340, status: 'moving' },
-        { id: 'v09', code: 'X09', name: 'Xe 09 · BT-50', plate: '51D-882.09', role: 'Chở quà', leader: 'Anh Trọng Nghĩa', phone: '0909100009', members: ['Trọng Nghĩa', 'Bích Trâm', 'Hữu Phát', 'Kim Ngân'], maxPax: 4, checkedInPax: 4, giftBoxes: 20, lat: 11.1745, lng: 107.3292, status: 'moving' },
-        { id: 'v10', code: 'X10', name: 'Xe 10 · D-Max', plate: '51C-990.10', role: 'Chốt đoàn', leader: 'Anh Hải Đăng', phone: '0909100010', members: ['Hải Đăng', 'Xuân Mai', 'Thành Đạt', 'Minh Châu'], maxPax: 4, checkedInPax: 4, giftBoxes: 8, lat: 11.1695, lng: 107.3245, status: 'moving' }
-      ],
-      tasks: [
-        { id: 't1', vehicleId: 'v01', title: 'Chốt tốc độ dẫn đoàn & cảnh báo khúc cua đèo Bảo Lộc', done: false },
-        { id: 't2', vehicleId: 'v01', title: 'Báo trước 10 phút khi gần tới trạm nghỉ Định Quán', done: true },
-        { id: 't3', vehicleId: 'v02', title: 'Phát nước suối & bánh mì sáng cho 40 thành viên', done: true },
-        { id: 't4', vehicleId: 'v02', title: 'Tổng hợp hóa đơn xăng & ăn uống chặng 1', done: false },
-        { id: 't5', vehicleId: 'v03', title: 'Bàn giao 30 thùng gạo & mì tại Bảo Lộc', done: false },
-        { id: 't6', vehicleId: 'v04', title: 'Phân phát 30 phần tập vở & cặp sách học sinh', done: false },
-        { id: 't7', vehicleId: 'v05', title: 'Giữ bạt che mưa cho các thùng sữa & chăn ấm', done: true },
-        { id: 't8', vehicleId: 'v06', title: 'Kiểm tra túi thuốc say xe, băng gạc & máy đo huyết áp', done: true },
-        { id: 't9', vehicleId: 'v07', title: 'Chuẩn bị 28 thùng quà cho điểm Di Linh', done: false },
-        { id: 't10', vehicleId: 'v08', title: 'Quay flycam đội hình qua đèo & chụp ảnh tập thể', done: false },
-        { id: 't11', vehicleId: 'v09', title: 'Kiểm đếm dây chằng thùng hàng trước khi leo đèo', done: false },
-        { id: 't12', vehicleId: 'v10', title: 'Chốt sau cùng, mang bộ kích bình & bơm lốp dự phòng', done: true }
-      ],
-      taskSwaps: [
-        {
-          id: 'sw1',
-          type: 'gift',
-          fromVehicleId: 'v03',
-          toVehicleId: 'v08',
-          taskId: null,
-          giftCount: 5,
-          reason: 'Thùng xe 03 hơi đầy, xin san bớt 5 thùng nhẹ sang Xe 08',
-          status: 'pending',
-          time: '06:52'
-        }
-      ],
-      swapLog: [
-        { time: '05:45', text: 'Xe 01 → Xe 02 bàn giao danh sách phát quà điểm Bảo Lộc (đã xác nhận)' }
-      ],
-      pttChannel: 'drivers',
-      pttClips: [
-        { id: 'c1', channel: 'drivers', vehicleCode: 'X01', sender: 'Anh Minh Quân', duration: 6, time: '06:55', note: 'Chuẩn bị vào trạm đổ xăng Định Quán bên phải nhé anh em.', audioUrl: null },
-        { id: 'c2', channel: 'drivers', vehicleCode: 'X10', sender: 'Anh Hải Đăng', duration: 5, time: '06:56', note: 'Xe 10 đã thấy bảng chỉ dẫn, đang cách đoàn khoảng 2km.', audioUrl: null },
-        { id: 'c3', channel: 'all', vehicleCode: 'X02', sender: 'Chị Lan Anh', duration: 7, time: '06:40', note: 'Mọi người nghỉ ăn sáng 20 phút, đúng 7h quay lại xe nha!', audioUrl: null }
-      ],
-      mediaFilter: 'all',
-      selectMode: false,
-      selectedMediaIds: [],
-      mediaItems: [
-        { id: 'm1', stopId: 's0', stopName: 'TP.HCM', vehicleCode: 'X08', uploader: 'Nhật Hào', time: '05:38', label: 'Tập kết 10 xe sáng sớm', color: 'from-teal-600 to-emerald-800', icon: 'truck', syncStatus: 'synced', dataUrl: null },
-        { id: 'm2', stopId: 's0', stopName: 'TP.HCM', vehicleCode: 'X03', uploader: 'Hoàng Sơn', time: '05:44', label: 'Bốc xếp 180 thùng quà', color: 'from-amber-500 to-orange-700', icon: 'package', syncStatus: 'synced', dataUrl: null },
-        { id: 'm3', stopId: 's1', stopName: 'Dầu Giây', vehicleCode: 'X02', uploader: 'Lan Anh', time: '06:28', label: 'Cả đoàn ăn sáng tập trung', color: 'from-sky-500 to-blue-700', icon: 'coffee', syncStatus: 'synced', dataUrl: null },
-        { id: 'm4', stopId: 's2', stopName: 'Định Quán', vehicleCode: 'X08', uploader: 'Khả Như', time: '06:50', label: 'Đội hình dừng nghỉ trước đèo', color: 'from-violet-600 to-purple-800', icon: 'camera', syncStatus: 'synced', dataUrl: null }
-      ]
-    };
+<div id="app" hidden>
+  <header><div class="wrap">
+    <div class="grow"><h1 id="headTitle"></h1><p id="headSub"></p></div>
+    <span class="role" id="role"></span>
+    <button id="toChat" aria-label="Tới phần nhắn tin"><svg class="i"><use href="#i-chat"/></svg><span id="unread" hidden></span></button>
+    <button id="logout" aria-label="Thoát, đổi số điện thoại"><svg class="i"><use href="#i-out"/></svg></button>
+  </div><p id="air" role="status" hidden></p></header>
 
-    // ---------- Helpers ----------
-    const $ = (id) => document.getElementById(id);
+  <main id="body" class="wrap">
+    <div id="tripCard" class="card trip">
+      <strong id="tripName"></strong><p id="tripStats"></p>
+      <details id="trail"><summary><span id="trailSum"></span><i><span class="more">Xem điểm dừng</span><span class="less">Thu gọn</span></i></summary><ol id="route"></ol>
+        <div id="homeTools" class="row"><button class="text" id="addStop"><svg class="i"><use href="#i-plus"/></svg>Thêm điểm dừng</button></div>
+      </details>
+      <div id="adminTools">
+        <button class="btn coral" id="cta"><svg class="i"><use href="#i-plus"/></svg>Thêm xe</button>
+        <div class="pair"><button class="btn light" id="editTrip">Sửa giới thiệu</button><button class="btn light" id="editWay">Sửa lịch trình</button></div>
+        <div class="row"><button class="text" id="peek">Xem trang giới thiệu</button><button class="text" id="copyLink">Copy link mời</button></div>
+      </div>
+    </div>
+    <p id="note" class="error ok" role="status"></p>
 
-    function showToast(msg) {
-      const el = $('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
-    }
+    <section id="tab-home">
+      <div id="mineBox">
+        <h2>Xe của bạn</h2>
+        <div id="myCar"></div>
+        <button class="btn" id="stepBtn">Xe mình sẵn sàng</button>
+        <div class="pair"><a class="btn light" id="goGoal" target="_blank" rel="noopener" style="text-decoration:none"></a>
+        <button class="btn light" id="gps">Chia sẻ vị trí</button></div>
+        <p id="gpsNote" class="error" role="status"></p>
+      </div>
+      <div id="waitBox" hidden>
+        <h2 id="waitTitle"></h2>
+        <ul id="waitList"></ul>
+      </div>
+      <form id="stopForm" class="card" style="margin-top:14px" hidden novalidate>
+        <label for="sName">Tên điểm dừng</label><input id="sName" placeholder="UBND xã Sơn Thuỷ" maxlength="60">
+        <label for="sTime">Giờ đến (không bắt buộc)</label><input id="sTime" placeholder="05:30" maxlength="20">
+        <label for="sNote">Ghi chú</label><input id="sNote" placeholder="Tặng 100 phần quà cho học sinh" maxlength="120">
+        <label class="check"><input type="checkbox" id="sGift">Đây là điểm tặng quà</label>
+        <label for="sPos">Vị trí</label>
+        <p class="muted">Chạm vào bản đồ để chọn, hoặc dán toạ độ copy từ Google Maps.</p>
+        <div id="pickMap" class="map"></div>
+        <input id="sPos" placeholder="11.5480, 107.8077">
+        <p id="stopError" class="error" role="alert"></p>
+        <button class="btn">Lưu điểm dừng</button>
+        <button type="button" class="btn light" id="stopCancel">Huỷ</button>
+        <div class="row"><button type="button" class="text" id="stopUp">Chuyển lên trước</button><button type="button" class="text" id="stopDown">Chuyển ra sau</button><button type="button" class="text danger" id="stopDelete">Xoá điểm này</button></div>
+      </form>
+      <form id="tripForm" class="card" style="margin-top:14px" hidden novalidate>
+        <h2 style="margin:0">Trang giới thiệu</h2>
+        <p class="muted">Ai có link cũng đọc được phần này. Ô nào để trống thì trang tự ẩn mục đó.</p>
+        <label for="tGroup">Tên đoàn</label><input id="tGroup" maxlength="60">
+        <label for="tName">Tên chuyến</label><input id="tName" maxlength="60" placeholder="Cứu trợ Miền Trung, đợt 3">
+        <label for="tKm">Tổng số km (không bắt buộc)</label><input id="tKm" inputmode="numeric" maxlength="6">
+        <div class="two"><div><label for="tDay">Ngày đi</label><input id="tDay" type="date"></div><div><label for="tBack">Ngày về</label><input id="tBack" type="date"></div></div>
+        <label for="tText">Lời giới thiệu</label><textarea id="tText" maxlength="1500" placeholder="Đi đâu, tặng quà cho ai, ai đi cùng được"></textarea>
+        <label for="tCare">Đoàn lo cho bạn (mỗi dòng một ý)</label><textarea id="tCare" maxlength="800" placeholder="Quà tặng&#10;Chỗ nghỉ đêm"></textarea>
+        <label for="tNeed">Bạn cần chuẩn bị (mỗi dòng một ý)</label><textarea id="tNeed" maxlength="800" placeholder="Xăng xe&#10;Áo ấm"></textarea>
+        <label for="tHow">Đi cùng đoàn thế nào (mỗi dòng một bước)</label><textarea id="tHow" maxlength="800"></textarea>
+        <label class="check"><input type="checkbox" id="tOpen">Đang nhận đăng ký</label>
+        <p id="tripError" class="error" role="alert"></p>
+        <button class="btn">Lưu</button>
+        <button type="button" class="btn light" id="tripCancel">Huỷ</button>
+      </form>
+    </section>
 
-    function getVehicle(id) {
-      return state.vehicles.find(v => v.id === id);
-    }
-
-    function currentVehicleId() {
-      return state.actor === 'btc' ? 'v01' : state.actor;
-    }
-
-    function canSpeakOnDrivers() {
-      return state.actor === 'btc' || state.roleMode === 'driver';
-    }
-
-    function haversineKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) ** 2 +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function formatNow() {
-      const d = new Date();
-      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    }
-
-    function getConvoyGapStats() {
-      return ConvoyGps.gapStats(state.vehicles, haversineKm, Date.now());
-    }
-
-    // ---------- Populate Actor Switcher ----------
-    function renderActorSwitcher() {
-      const sel = $('activeActorSelect');
-      const prev = state.actor;
-      sel.innerHTML = `<option value="btc">BTC · Trưởng đoàn (Toàn quyền)</option>` +
-        state.vehicles.map(v => `<option value="${v.id}">${v.code} · ${v.leader} (${v.role})</option>`).join('');
-      sel.value = prev;
-
-      const roleBtn = $('roleModeBtn');
-      if (state.actor === 'btc') {
-        roleBtn.textContent = 'BTC';
-        roleBtn.className = 'shrink-0 px-2.5 py-2 rounded-xl bg-amber-400 text-slate-900 text-[11px] font-extrabold border border-amber-300 transition';
-        $('editBroadcastBtn').classList.remove('hidden');
-      } else {
-        const isDriver = state.roleMode === 'driver';
-        roleBtn.textContent = isDriver ? 'Trưởng xe' : 'Thành viên';
-        roleBtn.className = isDriver
-          ? 'shrink-0 px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold border border-white/20 transition'
-          : 'shrink-0 px-2.5 py-2 rounded-xl bg-slate-900/50 text-teal-100 text-[11px] font-semibold border border-teal-400/30 transition';
-        $('editBroadcastBtn').classList.add('hidden');
-      }
-    }
-
-    function renderHeaderStats() {
-      const checkedPax = state.vehicles.reduce((s, v) => s + v.checkedInPax, 0);
-      const maxPax = state.vehicles.reduce((s, v) => s + v.maxPax, 0);
-      const gifts = state.vehicles.reduce((s, v) => s + v.giftBoxes, 0);
-      $('headerSubtitle').textContent = `${state.vehicles.length} xe · ${checkedPax}/${maxPax} người · ${gifts} thùng quà`;
-      $('broadcastText').textContent = state.broadcastText;
-
-      const pendingCount = state.taskSwaps.filter(sw => sw.status === 'pending').length;
-      const swapBadge = $('navSwapBadge');
-      swapBadge.textContent = pendingCount;
-      swapBadge.classList.toggle('hidden', pendingCount === 0);
-
-      const queuedCount = state.mediaItems.filter(m => m.syncStatus === 'queued').length;
-      const qBadge = $('navQueueBadge');
-      qBadge.textContent = queuedCount;
-      qBadge.classList.toggle('hidden', queuedCount === 0);
-
-      if (state.sosAlert) {
-        const v = getVehicle(state.sosAlert.vehicleId);
-        $('sosActiveBanner').classList.remove('hidden');
-        $('sosActiveText').textContent = `SOS ${v.code}: ${state.sosAlert.type}${state.sosAlert.note ? ' — ' + state.sosAlert.note : ''}`;
-      } else {
-        $('sosActiveBanner').classList.add('hidden');
-      }
-    }
-
-    // ---------- Leaflet Map ----------
-    let map = null;
-    let vehicleMarkers = {};
-    let simTimer = null;
-
-    function initMap() {
-      if (map || typeof L === 'undefined') return;
-      map = L.map('convoyMap', { zoomControl: true }).setView([11.185, 107.342], 12);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Esri'
-      }).addTo(map);
-
-      const coords = ROUTE_STOPS.map(s => [s.lat, s.lng]);
-      L.polyline(coords, { color: '#0f766e', weight: 4, opacity: 0.75, dashArray: '8 6' }).addTo(map);
-
-      ROUTE_STOPS.forEach(stop => {
-        const bg = stop.status === 'done' ? '#059669' : stop.status === 'current' ? '#d97706' : '#475569';
-        const icon = L.divIcon({
-          className: '',
-          html: `<div style="width:16px;height:16px;border-radius:999px;background:${bg};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)"></div>`,
-          iconSize: [16, 16],
-          iconAnchor: [8, 8]
-        });
-        L.marker([stop.lat, stop.lng], { icon })
-          .addTo(map)
-          .bindPopup(`<div style="font-size:12px"><b>${stop.name}</b><br/>${stop.note}</div>`);
-      });
-
-      syncMapMarkers();
-    }
-
-    function syncMapMarkers() {
-      if (!map) return;
-      state.vehicles.forEach(v => {
-        const isSos = state.sosAlert && state.sosAlert.vehicleId === v.id;
-        const color = isSos ? '#dc2626' : (ROLE_META[v.role]?.color || '#0f766e');
-        const html = `<div class="vehicle-pin ${isSos ? 'pulse-alert' : ''}" style="background:${color}">${v.code}</div>`;
-        const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
-
-        if (!vehicleMarkers[v.id]) {
-          const marker = L.marker([v.lat, v.lng], { icon }).addTo(map);
-          marker.on('click', () => {
-            state.selectedVehicleId = v.id;
-            renderSelectedVehicleCard();
-          });
-          vehicleMarkers[v.id] = marker;
-        } else {
-          vehicleMarkers[v.id].setLatLng([v.lat, v.lng]);
-          vehicleMarkers[v.id].setIcon(icon);
-        }
-      });
-    }
-
-    function renderMapTab() {
-      const { mode, lead, farthest, maxGap, liveCount } = getConvoyGapStats();
-      const card = $('gapAlertCard');
-      if (mode === 'waiting') {
-        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-amber-50 border-amber-200 text-amber-900';
-        card.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-extrabold">Chưa đủ GPS để kiểm tra tách đoàn</p>
-            <p class="text-[11px] text-amber-700">Cần xe đầu (${lead.code}) và ít nhất 1 xe khác đang chia sẻ.</p>
-          </div>
-        `;
-      } else if (maxGap >= 2.0) {
-        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-red-50 border-red-200 text-red-900';
-        card.innerHTML = `
-          <div class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="alert-circle" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-extrabold">Cảnh báo tách đoàn: ${farthest.code} cách ${lead.code} ${maxGap.toFixed(1)} km</p>
-            <p class="text-[11px] text-red-700">Ngưỡng an toàn: 2.0 km · Gọi trưởng xe hoặc báo trên kênh Tài xế.</p>
-          </div>
-        `;
-      } else {
-        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-emerald-50 border-emerald-200 text-emerald-900';
-        card.innerHTML = `
-          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="shield-check" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-extrabold">Đội hình ổn định (${maxGap.toFixed(1)} km)</p>
-            <p class="text-[11px] text-emerald-700">${mode === 'live' ? `${liveCount}/${state.vehicles.length} xe đang chia sẻ GPS` : 'Đang dùng vị trí mẫu, chưa xe nào chia sẻ GPS'}</p>
-          </div>
-        `;
-      }
-
-      // Stops list
-      $('routeStopsList').innerHTML = ROUTE_STOPS.map(stop => {
-        const dotCls = stop.status === 'done'
-          ? 'bg-emerald-500 text-white'
-          : stop.status === 'current'
-            ? 'bg-amber-500 text-white'
-            : 'bg-slate-200 text-slate-600';
-        const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
-        return `
-          <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-6 h-6 rounded-full ${dotCls} flex items-center justify-center shrink-0 text-[10px] font-bold">
-                ${stop.status === 'done' ? '✓' : stop.status === 'current' ? '●' : '○'}
-              </span>
-              <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-800 truncate">${stop.name}</p>
-                <p class="text-[11px] text-slate-500 truncate">${stop.note}</p>
-              </div>
-            </div>
-            <a href="${gmaps}" target="_blank" rel="noopener" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold">
-              <i data-lucide="navigation" class="w-3 h-3"></i>
-              <span>Dẫn đường</span>
-            </a>
-          </div>
-        `;
-      }).join('');
-
-      renderSelectedVehicleCard();
-      syncMapMarkers();
-      lucide.createIcons();
-    }
-
-    function renderSelectedVehicleCard() {
-      const v = getVehicle(state.selectedVehicleId) || state.vehicles[0];
-      const lead = state.vehicles[0];
-      const dist = haversineKm(lead.lat, lead.lng, v.lat, v.lng);
-      const roleCls = ROLE_META[v.role]?.badge || 'bg-slate-100 text-slate-700';
-      const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`;
-      $('selectedVehicleCard').innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs font-extrabold text-slate-900">${v.name}</span>
-              <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
-            </div>
-            <p class="text-[11px] text-slate-500 mt-0.5">Biển số ${v.plate} · ${v.leader} · Cách xe đầu ${dist.toFixed(1)} km</p>
-            <p class="text-[11px] text-slate-500">${gpsLabel(v)}</p>
-            <p class="text-[11px] text-slate-600 mt-1">Điểm danh: <b>${v.checkedInPax}/${v.maxPax} người</b> · Đang chở: <b>${v.giftBoxes} thùng quà</b></p>
-          </div>
-          <div class="flex flex-col gap-1.5 shrink-0">
-            <a href="tel:${v.phone}" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
-              <i data-lucide="phone" class="w-3 h-3"></i> Gọi
-            </a>
-            <a href="${gmaps}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">
-              <i data-lucide="map" class="w-3 h-3"></i> Định vị
-            </a>
-          </div>
+    <section id="tab-chat">
+      <div class="row" style="margin:14px 0 10px;flex-wrap:nowrap"><h2 style="margin:0">Nhắn tin, bộ đàm</h2><button class="radio" id="radio" aria-pressed="false">Bật loa</button></div>
+      <div class="card">
+        <div id="msgs" class="msgs" role="log" aria-label="Tin nhắn" tabindex="0"></div>
+        <form id="chatForm" class="say" novalidate>
+          <input id="chatText" placeholder="Nhắn cho cả đoàn" aria-label="Nhắn cho cả đoàn" maxlength="500" autocomplete="off" enterkeyhint="send">
+          <button type="button" id="noteMic" aria-label="Ghi tin thoại"><svg class="i"><use href="#i-mic"/></svg></button>
+          <button aria-label="Gửi tin"><svg class="i"><use href="#i-send"/></svg></button>
+        </form>
+        <div id="noteBar" class="say" hidden>
+          <p id="noteText" role="status"></p>
+          <button type="button" class="text danger" id="noteDrop" style="width:auto;background:none;color:#b3261e">Huỷ</button>
+          <button type="button" id="noteSend" aria-label="Gửi tin thoại"><svg class="i"><use href="#i-send"/></svg></button>
         </div>
-      `;
-      lucide.createIcons();
-    }
+        <button type="button" class="talk" id="talk" aria-label="Bộ đàm, giữ để nói"><svg class="i"><use href="#i-mic"/></svg><span id="talkText">Bộ đàm</span></button>
+        <p id="chatError" class="error" role="alert"></p>
+      </div>
+    </section>
 
-    function toggleSimMove() {
-      if (sync.active || gps.active) return showToast('Đang dùng dữ liệu thật, không mô phỏng');
-      state.simMoving = !state.simMoving;
-      $('simMoveLabel').textContent = state.simMoving ? 'Đang chạy...' : 'Mô phỏng chạy';
-      if (state.simMoving) {
-        simTimer = setInterval(() => {
-          // Move convoy slightly toward Bảo Lộc (northeast)
-          state.vehicles.forEach((v, idx) => {
-            if (state.sosAlert && state.sosAlert.vehicleId === v.id) return;
-            const speed = idx === 9 ? 0.0007 : 0.0008 + Math.random() * 0.00025;
-            v.lat += speed * 0.72;
-            v.lng += speed * 0.94;
-          });
-          renderMapTab();
-        }, 1200);
-        showToast('Đang mô phỏng 10 xe di chuyển về Bảo Lộc');
-      } else {
-        clearInterval(simTimer);
-        simTimer = null;
-      }
-    }
-
-    // ---------- Tab 2: Tasks & Swaps ----------
-    function renderTasksTab() {
-      const pending = state.taskSwaps.filter(s => s.status === 'pending');
-      $('pendingSwapsContainer').innerHTML = pending.map(sw => {
-        const fromV = getVehicle(sw.fromVehicleId);
-        const toV = getVehicle(sw.toVehicleId);
-        const task = sw.taskId ? state.tasks.find(t => t.id === sw.taskId) : null;
-        const desc = sw.type === 'gift'
-          ? `San <b>${sw.giftCount} thùng quà</b>`
-          : `Chuyển nhiệm vụ: <b>"${task ? task.title : ''}"</b>`;
-        return `
-          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2 shadow-sm">
-            <div class="flex items-start justify-between gap-2">
-              <div class="text-xs text-amber-950">
-                <span class="inline-block px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold text-[10px] mr-1">Chờ xác nhận</span>
-                <span class="text-[10px] text-amber-700">${sw.time}</span>
-                <p class="mt-1">${fromV.code} → ${toV.code}: ${desc}</p>
-                <p class="text-[11px] text-amber-800 mt-0.5">Lý do: ${sw.reason || 'Hỗ trợ đoàn'}</p>
-              </div>
-            </div>
-            <div class="flex gap-2">
-              <button data-accept-swap="${sw.id}" class="flex-1 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">Xác nhận nhận</button>
-              <button data-reject-swap="${sw.id}" class="px-3 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-semibold">Từ chối</button>
-            </div>
+    <section id="tab-cars">
+      <div id="assign" hidden>
+        <form id="carForm" class="card" novalidate>
+          <h2 id="formTitle" style="margin:0"></h2>
+          <div class="two">
+            <div><label for="cCode">ID xe</label><input id="cCode" maxlength="12"></div>
+            <div><label for="cName">Tên xe</label><input id="cName" placeholder="Xe Cứu Trợ 1" maxlength="40"></div>
+            <div><label for="cType">Loại xe</label><input id="cType" placeholder="Pajero Sport" maxlength="40"></div>
+            <div><label for="cPlate">Biển số</label><input id="cPlate" placeholder="51F-123.45" maxlength="14"></div>
           </div>
-        `;
-      }).join('');
+          <label for="cLeader">Tài xế / Trưởng xe</label><input id="cLeader" maxlength="60">
+          <label for="cPhones">Số điện thoại được vào app</label><input id="cPhones" inputmode="tel" placeholder="Nhiều số cách nhau bằng dấu phẩy">
+          <label id="gLabel">Nhóm</label><div class="chips" id="chips" role="group" aria-labelledby="gLabel"></div>
+          <label for="cStop">Điểm đến</label><select id="cStop"></select>
+          <label for="cTask">Nhiệm vụ</label><input id="cTask" placeholder="Phát 250 suất quà và gạo" maxlength="200">
+          <p id="carError" class="error" role="alert"></p>
+          <button class="btn"><svg class="i"><use href="#i-send"/></svg>Lưu và gửi cho đoàn</button>
+          <button type="button" class="btn light" id="carCancel">Huỷ</button>
+          <button type="button" class="text danger" id="carDelete">Xoá xe này</button>
+        </form>
+      </div>
+      <h2 id="listTitle"></h2>
+      <input id="search" type="search" placeholder="Tìm xe, tài xế, mã ID..." aria-label="Tìm xe, tài xế, mã ID" style="margin:0 0 12px">
+      <ul id="carList"></ul>
+    </section>
 
-      // Subtab toggle styles
-      const isMy = state.subTaskTab === 'my';
-      $('subTabMyTasks').className = isMy
-        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-800 shadow-sm'
-        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
-      $('subTabAllTasks').className = !isMy
-        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-800 shadow-sm'
-        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+    <section id="tab-map">
+      <h2 id="mapTitle">Cả đoàn trên bản đồ</h2>
+      <div id="map" class="map"></div>
+      <p id="mapNote" class="muted" hidden>Bản xem thử trong Claude chưa hiện được nền đường sá, app thật sẽ có.</p>
+      <button class="text" id="fit">Xem cả đoàn trên bản đồ</button>
+    </section>
 
-      $('myTasksView').classList.toggle('hidden', !isMy);
-      $('allTasksView').classList.toggle('hidden', isMy);
+    <section id="tab-report">
+      <h2 style="margin-top:4px">Tình hình đoàn</h2>
+      <div class="card nums" id="nums"></div>
+      <h2>Theo trạng thái</h2><div class="card" id="byStatus"></div>
+      <h2>Theo điểm đến</h2><div id="byStop"></div>
+      <button class="btn" id="copy">Copy báo cáo để gửi Zalo</button>
+      <p id="copyNote" class="error ok" role="status"></p>
+    </section>
+  </main>
 
-      const curV = getVehicle(currentVehicleId());
-      const myTasks = state.tasks.filter(t => t.vehicleId === curV.id);
-      $('myTasksView').innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-900">${curV.name}</h3>
-              <p class="text-[11px] text-slate-500">${curV.role} · ${curV.leader} (${curV.checkedInPax}/${curV.maxPax} người)</p>
-            </div>
-            <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 text-center">
-              <div class="text-base font-extrabold text-amber-700">${curV.giftBoxes}</div>
-              <div class="text-[9px] font-bold text-amber-800 uppercase">Thùng quà</div>
-            </div>
-          </div>
-          <div class="mt-3 space-y-2">
-            ${myTasks.length ? myTasks.map(t => `
-              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border ${t.done ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} cursor-pointer">
-                <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-teal-700" />
-                <span class="text-xs ${t.done ? 'line-through text-slate-500' : 'text-slate-800 font-medium'}">${t.title}</span>
-              </label>
-            `).join('') : '<p class="text-xs text-slate-500 italic">Xe này chưa có nhiệm vụ tồn đọng.</p>'}
-          </div>
-        </div>
-      `;
+  <nav id="nav" aria-label="Mục chính"><div class="wrap">
+    <button data-tab="home"><svg class="i"><use href="#i-home"/></svg>Tổng quan</button>
+    <button data-tab="map"><svg class="i"><use href="#i-map"/></svg>Bản đồ đoàn</button>
+    <button data-tab="report"><svg class="i"><use href="#i-report"/></svg>Báo cáo</button>
+  </div></nav>
+</div>
 
-      $('allTasksView').innerHTML = state.vehicles.map(v => {
-        const vt = state.tasks.filter(t => t.vehicleId === v.id);
-        const doneCount = vt.filter(t => t.done).length;
-        const roleCls = ROLE_META[v.role]?.badge || 'bg-slate-100 text-slate-700';
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="text-xs font-extrabold text-slate-900 truncate">${v.code} · ${v.leader}</span>
-                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
-              </div>
-              <span class="text-[11px] font-bold text-amber-700 shrink-0">${v.giftBoxes} thùng</span>
-            </div>
-            <p class="text-[11px] text-slate-500 mb-1.5">Hoàn thành: ${doneCount}/${vt.length} nhiệm vụ</p>
-            <div class="space-y-1">
-              ${vt.map(t => `<div class="text-[11px] flex items-center gap-1.5 ${t.done ? 'text-emerald-700 line-through' : 'text-slate-700'}"><span>${t.done ? '✓' : '•'}</span><span>${t.title}</span></div>`).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="./firebase-config.js"></script>
+<script src="./gps.js"></script>
+<script src="./doan.js"></script>
+<script src="./bodam.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const DEMO = window.DOAN_DEMO === true || location.hash === '#xem-thu';
+  const mem = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
+  };
+  const K = DEMO ? 'thu.' : 'doan.';
+  const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
-      $('swapLogList').innerHTML = state.swapLog.length
-        ? state.swapLog.map(l => `<div class="flex gap-2"><span class="text-slate-400 font-mono shrink-0">${l.time}</span><span>${l.text}</span></div>`).join('')
-        : '<p class="text-slate-400 italic">Chưa có lịch sử bàn giao.</p>';
+  let store = null;
+  let data = { trip: {}, route: [], cars: [], spots: {}, steps: {}, phones: {}, msgs: [] };
+  let myCar = null;          // mã xe của người đang dùng; null khi là admin
+  let stopWatch = null;
+  let map = null, layer = null, fitted = false;
+  let pick = null, pickPin = null;
+  let editStop = 0;          // thứ tự điểm dừng đang sửa
+  let editCar = null;        // xe đang sửa trong form; null khi thêm xe mới
+  let group = '';
+  let tab = 'home';
+  const GROUPS = ['Đi đầu / Tiền trạm', 'Hậu cần / Chở nhu yếu phẩm', 'Y tế', 'Chốt đoàn'];
 
-      lucide.createIcons();
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function screen(id) {
+    for (const x of ['intro', 'signup', 'login', 'code', 'app']) $(x).hidden = x !== id;
+    window.scrollTo(0, 0);
+  }
+  const why = (e) => e.code === 'permission-denied' ? 'Không có quyền. Hãy đăng nhập lại.'
+    : 'Chưa kết nối được. Hãy kiểm tra mạng rồi thử lại.';
+
+  function openStore() {
+    if (store) return store;
+    if (DEMO) return store = Doan.demoStore();
+    if (!window.firebase || !window.FIREBASE_CONFIG) throw new Error('no-firebase');
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    const db = firebase.firestore();
+    db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+    return store = Doan.firebaseStore({ db, auth: firebase.auth(), stamp: Date.now, serverTime: () => firebase.firestore.FieldValue.serverTimestamp(), newKey: BoDam.newKey });
+  }
+
+  // Khoá nút trong lúc chờ để không bấm hai lần.
+  async function busy(form, errorId, work) {
+    const buttons = form.querySelectorAll('button');
+    $(errorId).textContent = '';
+    buttons.forEach((b) => { b.disabled = true; });
+    try { await work(); } catch (e) { console.error(e); $(errorId).textContent = why(e); }
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+
+  // ---- Bản đồ ----
+  function makeMap(id) {
+    if (!window.L) { $(id).textContent = 'Chưa tải được bản đồ. Danh sách bên dưới vẫn dùng được.'; return null; }
+    const m = L.map(id).setView([11.2, 107.35], 8);
+    if (!DEMO || location.protocol === 'file:') L.tileLayer(TILES, { maxZoom: 18, attribution: 'Esri' }).addTo(m);
+    return m;
+  }
+  function drawRoute(target) {
+    if (data.route.length > 1) L.polyline(data.route.map((s) => [s.lat, s.lng]), { color: '#1f5c55', weight: 4, opacity: .7 }).addTo(target);
+    data.route.forEach((s) => L.circleMarker([s.lat, s.lng], { radius: 6, color: '#1f5c55', fillColor: '#fff', fillOpacity: 1 })
+      .bindTooltip(el('span', s.name), { permanent: true, direction: 'bottom', className: 'stopname', offset: [0, 6] }).addTo(target));
+  }
+  const short = (code) => (String(code || '').match(/\d+/) || [String(code || '?').slice(0, 2)])[0].slice(-3);
+
+  function drawMap() {
+    $('mapTitle').hidden = isLeader();
+    if (!map) { map = makeMap('map'); if (map) map.on('zoomend', () => { if (fitted) drawMap(); }); }
+    if (!map) return;
+    if (!layer) layer = L.layerGroup().addTo(map);
+    layer.clearLayers();
+    map.invalidateSize();
+    if (!fitted) fit();
+    drawRoute(layer);
+    const taken = [];
+    for (const c of data.cars.slice().sort((a, b) => (b.id === myCar) - (a.id === myCar))) {
+      const p = data.spots[c.id];
+      if (!p) continue;
+      const me = c.id === myCar;
+      const old = Doan.age(p.at, Date.now());
+      const [dx, dy] = freeSpot(p, taken);
+      const size = me ? 40 : 34;
+      const box = el('div');
+      box.append(el('strong', c.code + ' · ' + c.name), el('div', [c.type, c.leader].filter(Boolean).join(' · ')), el('div', c.task));
+      if (old) box.append(el('div', old));
+      L.marker([p.lat, p.lng], {
+        title: c.code + ' ' + c.name, zIndexOffset: me ? 1000 : 0,
+        icon: L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size / 2 - dx, size / 2 - dy], popupAnchor: [dx, dy - size / 2], html: el('div', short(c.code), 'pin' + (me ? ' me' : '') + (old ? ' old' : '')) })
+      }).bindPopup(box).addTo(layer);
     }
-
-    // ---------- Swap Modal ----------
-    let swapModalType = 'task';
-    function openSwapModal() {
-      const vOpts = state.vehicles.map(v => `<option value="${v.id}">${v.code} · ${v.leader} (${v.giftBoxes} thùng)</option>`).join('');
-      $('swapFromSelect').innerHTML = vOpts;
-      $('swapToSelect').innerHTML = vOpts;
-      $('swapFromSelect').value = currentVehicleId();
-      const defaultTo = state.vehicles.find(v => v.id !== currentVehicleId()).id;
-      $('swapToSelect').value = defaultTo;
-      $('swapReasonInput').value = '';
-      setSwapType('task');
-      refreshSwapModalFields();
-      $('swapModal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function setSwapType(type) {
-      swapModalType = type;
-      $('swapTypeTaskBtn').className = type === 'task'
-        ? 'py-2 rounded-xl text-xs font-bold bg-teal-700 text-white'
-        : 'py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700';
-      $('swapTypeGiftBtn').className = type === 'gift'
-        ? 'py-2 rounded-xl text-xs font-bold bg-teal-700 text-white'
-        : 'py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700';
-      $('swapTaskWrap').classList.toggle('hidden', type !== 'task');
-      $('swapGiftWrap').classList.toggle('hidden', type !== 'gift');
-    }
-
-    function refreshSwapModalFields() {
-      const fromV = getVehicle($('swapFromSelect').value);
-      const availTasks = state.tasks.filter(t => t.vehicleId === fromV.id && !t.done);
-      $('swapTaskSelect').innerHTML = availTasks.length
-        ? availTasks.map(t => `<option value="${t.id}">${t.title}</option>`).join('')
-        : '<option value="">(Không có nhiệm vụ chưa xong)</option>';
-      $('swapGiftHint').textContent = `Xe nguồn hiện có: ${fromV.giftBoxes} thùng quà`;
-    }
-
-    function submitSwap() {
-      const fromId = $('swapFromSelect').value;
-      const toId = $('swapToSelect').value;
-      const reason = $('swapReasonInput').value.trim();
-      if (fromId === toId) {
-        showToast('Xe chuyển và xe nhận phải khác nhau');
-        return;
-      }
-      if (swapModalType === 'task') {
-        const taskId = $('swapTaskSelect').value;
-        if (!taskId) {
-          showToast('Xe này không còn nhiệm vụ để chuyển');
-          return;
+  }
+  // Xe đứng sát nhau thì dịch chấm ra xung quanh để chấm nào cũng thấy số.
+  function freeSpot(p, taken) {
+    const o = map.latLngToLayerPoint([p.lat, p.lng]);
+    for (let ring = 0; ring < 8; ring++) {
+      for (let k = 0; k < Math.max(1, ring * 8); k++) {
+        const turn = k * Math.PI / (ring * 4 || 1);
+        const dx = Math.round(Math.cos(turn) * ring * 20), dy = Math.round(Math.sin(turn) * ring * 20);
+        if (taken.every((t) => Math.hypot(t.x - o.x - dx, t.y - o.y - dy) >= 37)) {
+          taken.push({ x: o.x + dx, y: o.y + dy });
+          return [dx, dy];
         }
-        const dup = state.taskSwaps.some(s => s.status === 'pending' && s.taskId === taskId);
-        if (dup) {
-          showToast('Nhiệm vụ này đang có yêu cầu chờ xác nhận');
-          return;
-        }
-        state.taskSwaps.unshift({
-          id: 'sw' + Date.now(),
-          type: 'task',
-          fromVehicleId: fromId,
-          toVehicleId: toId,
-          taskId,
-          giftCount: 0,
-          reason: reason || 'Hỗ trợ điều phối',
-          status: 'pending',
-          time: formatNow()
-        });
-      } else {
-        const fromV = getVehicle(fromId);
-        const qty = parseInt($('swapGiftInput').value, 10);
-        if (!qty || qty <= 0 || qty > fromV.giftBoxes) {
-          showToast(`Số thùng phải từ 1 đến ${fromV.giftBoxes}`);
-          return;
-        }
-        state.taskSwaps.unshift({
-          id: 'sw' + Date.now(),
-          type: 'gift',
-          fromVehicleId: fromId,
-          toVehicleId: toId,
-          taskId: null,
-          giftCount: qty,
-          reason: reason || 'San tải thùng quà',
-          status: 'pending',
-          time: formatNow()
-        });
-      }
-      $('swapModal').classList.add('hidden');
-      renderHeaderStats();
-      renderTasksTab();
-      showToast('Đã gửi yêu cầu đổi nhiệm vụ / san quà');
-    }
-
-    // ---------- Tab 3: PTT Walkie-Talkie ----------
-    let mediaRecorder = null;
-    let recordedChunks = [];
-    let pttTimerInterval = null;
-    let pttSeconds = 0;
-    let isRecording = false;
-    let wakeLockSentinel = null;
-    let wakeLockOn = false;
-
-    function playChime(freq = 660, duration = 0.12) {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.value = 0.08;
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        setTimeout(() => { osc.stop(); ctx.close(); }, duration * 1000);
-      } catch (e) {}
-    }
-
-    function renderPttTab() {
-      const isDrivers = state.pttChannel === 'drivers';
-      $('pttChanDrivers').className = isDrivers
-        ? 'flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm'
-        : 'flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600';
-      $('pttChanAll').className = !isDrivers
-        ? 'flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm'
-        : 'flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600';
-
-      const allowed = !isDrivers || canSpeakOnDrivers();
-      const notice = $('pttRoleNotice');
-      const holdBtn = $('pttHoldBtn');
-      if (isDrivers) {
-        if (allowed) {
-          notice.className = 'text-[11px] px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-100 font-medium';
-          notice.textContent = 'Kênh Tài xế (10 xe): Bạn có quyền bấm giữ để nói. Mọi tin thoại tự phát lại được khi qua vùng mất sóng.';
-          holdBtn.disabled = false;
-          holdBtn.classList.remove('opacity-40', 'cursor-not-allowed');
-        } else {
-          notice.className = 'text-[11px] px-3 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 font-medium';
-          notice.textContent = 'Chế độ Thành viên: Bạn đang nghe Kênh Tài xế. Muốn nói hãy chuyển sang kênh "Cả đoàn (~40)".';
-          holdBtn.disabled = true;
-          holdBtn.classList.add('opacity-40', 'cursor-not-allowed');
-        }
-      } else {
-        notice.className = 'text-[11px] px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium';
-        notice.textContent = 'Kênh Cả đoàn (~40 người): Tất cả thành viên đều có thể bấm giữ nói (tối đa 20 giây/lượt).';
-        holdBtn.disabled = false;
-        holdBtn.classList.remove('opacity-40', 'cursor-not-allowed');
-      }
-
-      const clips = state.pttClips.filter(c => c.channel === state.pttChannel);
-      $('pttClipsList').innerHTML = clips.map(c => `
-        <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-          <button data-play-clip="${c.id}" class="w-9 h-9 rounded-full bg-teal-700 hover:bg-teal-800 text-white flex items-center justify-center shrink-0 active:scale-95">
-            <i data-lucide="play" class="w-4 h-4"></i>
-          </button>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs font-extrabold text-slate-900">${c.vehicleCode} · ${c.sender}</span>
-              <span class="text-[10px] text-slate-400 font-mono">${c.time} · ${c.duration}s</span>
-            </div>
-            <p class="text-[11px] text-slate-600 truncate">${c.note}</p>
-          </div>
-          ${c.audioUrl ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Mic thật</span>' : ''}
-        </div>
-      `).join('');
-
-      lucide.createIcons();
-    }
-
-    async function startPttRecording(e) {
-      if (e) e.preventDefault();
-      if (isRecording) return;
-      if (state.pttChannel === 'drivers' && !canSpeakOnDrivers()) {
-        showToast('Chỉ Trưởng xe/BTC được nói trên Kênh Tài xế');
-        return;
-      }
-      isRecording = true;
-      pttSeconds = 0;
-      recordedChunks = [];
-      $('pttHoldBtn').classList.add('recording');
-      $('pttBtnText').textContent = 'Đang nói...';
-      $('pttWaveContainer').classList.remove('opacity-0');
-      $('pttStatusLine').textContent = 'Bạn đang giữ mic (Floor Control đã khóa)...';
-      playChime(740, 0.08);
-
-      try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-            ? 'audio/webm;codecs=opus'
-            : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
-          mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-          mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
-          mediaRecorder.start();
-        }
-      } catch (err) {
-        mediaRecorder = null;
-      }
-
-      clearInterval(pttTimerInterval);
-      pttTimerInterval = setInterval(() => {
-        pttSeconds += 1;
-        $('pttTimer').textContent = `${pttSeconds}s / 20s`;
-        if (pttSeconds >= 20) stopPttRecording();
-      }, 1000);
-    }
-
-    function stopPttRecording(e) {
-      if (e) e.preventDefault();
-      if (!isRecording) return;
-      isRecording = false;
-      clearInterval(pttTimerInterval);
-      $('pttHoldBtn').classList.remove('recording');
-      $('pttBtnText').textContent = 'Giữ để nói';
-      $('pttTimer').textContent = 'Tối đa 20s';
-      $('pttWaveContainer').classList.add('opacity-0');
-      playChime(520, 0.08);
-
-      const dur = Math.max(1, pttSeconds);
-      const v = state.actor === 'btc' ? { code: 'BTC', leader: 'Trưởng đoàn' } : getVehicle(state.actor);
-
-      const finalizeClip = (audioUrl) => {
-        state.pttClips.unshift({
-          id: 'c' + Date.now(),
-          channel: state.pttChannel,
-          vehicleCode: v.code,
-          sender: v.leader,
-          duration: dur,
-          time: formatNow(),
-          note: audioUrl
-            ? (state.online ? 'Đoạn thoại ghi trực tiếp từ mic' : 'Đoạn thoại chờ mạng (Offline Queue)')
-            : (state.online ? 'Đoạn thoại mô phỏng (chưa cấp quyền mic)' : 'Tin thoại lưu hàng đợi khi mất sóng'),
-          audioUrl
-        });
-        $('pttStatusLine').textContent = state.online
-          ? `Đã phát tin thoại ${dur}s lên kênh ${state.pttChannel === 'drivers' ? 'Tài xế' : 'Cả đoàn'}`
-          : `Đã lưu hàng đợi offline (${dur}s) · Tự gửi khi có 4G`;
-        renderPttTab();
-      };
-
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.onstop = () => {
-          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-          mediaRecorder.stream.getTracks().forEach(t => t.stop());
-          const url = URL.createObjectURL(blob);
-          mediaRecorder = null;
-          finalizeClip(url);
-        };
-        mediaRecorder.stop();
-      } else {
-        finalizeClip(null);
       }
     }
+    return [0, 0];
+  }
+  function fit() {
+    if (!map) return;
+    const spots = data.cars.map((c) => data.spots[c.id]).filter(Boolean);
+    const pts = (spots.length ? spots : data.route).map((p) => [p.lat, p.lng]);
+    if (!pts.length) return;
+    map.fitBounds(pts, { padding: [44, 44], maxZoom: 13, animate: false });
+    fitted = true;
+  }
+  function focusCar(id) {
+    const p = data.spots[id];
+    if (!p) return;
+    fitted = true;
+    if (isLeader()) go('map');
+    if (map) map.setView([p.lat, p.lng], 13);
+    if (!isLeader()) $('map').scrollIntoView({ block: 'center' });
+  }
 
-    async function toggleWakeLock() {
-      wakeLockOn = !wakeLockOn;
-      if (wakeLockOn && 'wakeLock' in navigator) {
-        try { wakeLockSentinel = await navigator.wakeLock.request('screen'); } catch (e) {}
-      } else if (wakeLockSentinel) {
-        try { await wakeLockSentinel.release(); } catch (e) {}
-        wakeLockSentinel = null;
+  // ---- Các mục ----
+  const isLeader = () => myCar === null;
+  let waitDrawn = '';
+  let fromSignup = null;      // đăng ký đang được cấp ID
+  const stopOf = (id) => data.route.find((s) => s.id === id);
+  const stateOf = (c) => Doan.status(c, data.spots[c.id], data.steps[c.id], data.route, Date.now());
+  function placeText(c) {
+    const p = data.spots[c.id];
+    const w = Doan.place(p, data.route);
+    if (!w) return 'Chưa có vị trí';
+    const s = data.route;
+    const old = Doan.age(p.at, Date.now());
+    return (w.moving ? `Giữa ${s[w.at].name} và ${s[w.at + 1].name}` : 'Tại ' + s[w.at].name) + (old ? '. ' + old : '');
+  }
+  function icon(name) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    const use = document.createElementNS(NS, 'use');
+    svg.setAttribute('class', 'i');
+    svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', '#i-' + name);
+    svg.append(use);
+    return svg;
+  }
+  function line(name, text) {
+    const d = el('div', '', 'line');
+    d.append(icon(name), el('span', text));
+    return d;
+  }
+  function textButton(label, onClick) {
+    const b = el('button', label, 'text');
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  // Hình nhỏ: đường đi của đoàn và chấm vị trí xe.
+  function mini(c) {
+    const p = data.spots[c.id];
+    const b = el('button', '', 'mini');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Xem ${c.code} trên bản đồ`);
+    b.addEventListener('click', () => focusCar(c.id));
+    const pts = data.route.concat(p);
+    const xs = pts.map((q) => q.lng), ys = pts.map((q) => q.lat);
+    const x0 = Math.min(...xs), y1 = Math.max(...ys);
+    const k = Math.min(72 / (Math.max(...xs) - x0 || 1), 48 / (y1 - Math.min(...ys) || 1));
+    const at = (q) => [10 + (q.lng - x0) * k, 10 + (y1 - q.lat) * k].map((n) => n.toFixed(1));
+    const [x, y] = at(p);
+    // Chỉ có số tự tính ở đây, không có chữ người dùng nhập.
+    b.innerHTML = `<svg viewBox="0 0 92 68" width="90" height="66" aria-hidden="true"><polyline points="${data.route.map((q) => at(q).join(',')).join(' ')}" fill="none" stroke="#2f7269" stroke-width="3" stroke-linejoin="round"/><circle cx="${x}" cy="${y}" r="6" fill="#c9512d" stroke="#fff" stroke-width="2"/></svg>`;
+    return b;
+  }
+  function carCard(c, tag) {
+    const box = el(tag, '', 'card' + (c.id === myCar ? ' me' : ''));
+    const row = el('div', '', 'carrow');
+    const main = el('div');
+    const side = el('div', '', 'side');
+    const st = stateOf(c);
+    const goal = stopOf(c.stop);
+    main.append(el('b', `[${c.code}] ${c.name}${c.type ? ' - ' + c.type : ''}${c.plate ? ' (' + c.plate + ')' : ''}`));
+    main.append(line('user', c.leader || 'Chưa có tài xế'), line('pin', placeText(c)));
+    main.append(line('task', c.task ? (goal ? goal.name + ': ' : '') + c.task : 'Chưa có nhiệm vụ'));
+    side.append(el('span', st.label, 'badge ' + st.key));
+    if (data.spots[c.id] && data.route.length) side.append(mini(c));
+    row.append(main, side);
+    box.append(row);
+    if (isLeader()) {
+      main.append(line('user', 'Số vào app: ' + ((data.phones[c.id] || []).join(', ') || 'chưa có')));
+      box.append(textButton('Sửa', () => showForm(c)));
+    }
+    return box;
+  }
+
+  function renderWaiting() {
+    const list = isLeader() ? data.signups || [] : [];
+    $('waitBox').hidden = !list.length;
+    $('waitTitle').textContent = `Đăng ký mới (${list.length})`;
+    $('waitList').replaceChildren(...list.map((x) => {
+      const li = el('li', '', 'card');
+      const row = el('div', '', 'row');
+      const drop = textButton('Bỏ đăng ký', () => {});
+      drop.classList.add('danger');
+      twice(drop, 'Bỏ đăng ký', () => store.dropSignup(x.so).catch((e) => said(why(e))));
+      row.append(textButton('Cấp ID cho xe này', () => showForm(null, x)), drop);
+      li.append(el('b', x.ten), line('pin', x.xe), line('user', x.so), row);
+      return li;
+    }));
+  }
+  function renderHome() {
+    const waitKey = JSON.stringify([isLeader(), data.signups]);
+    if (waitKey !== waitDrawn) { waitDrawn = waitKey; renderWaiting(); }   // không vẽ lại khi đang chờ bấm lần hai
+    const me = data.cars.find((c) => c.id === myCar);
+    $('mineBox').hidden = !me;
+    $('homeTools').hidden = !isLeader();
+    if (me) {
+      $('myCar').replaceChildren(carCard(me, 'div'));
+      $('stepBtn').hidden = !me.task || Doan.accepted(me, data.steps[me.id]);
+      const goal = stopOf(me.stop);
+      $('goGoal').hidden = !goal;
+      if (goal) { $('goGoal').textContent = 'Chỉ đường'; $('goGoal').setAttribute('aria-label', 'Chỉ đường đến ' + goal.name); $('goGoal').href = wayTo(goal); }
+    }
+  }
+  const wayTo = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
+  function renderRoute() {
+    const me = data.cars.find((c) => c.id === myCar);
+    const all = data.route;
+    $('trailSum').textContent = all.length > 1 ? `${all[0].name} → ${all[all.length - 1].name}` : all.length ? all[0].name : 'Chưa có hành trình';
+    const items = all.map((s, i) => {
+      const li = el('li', '', 'stop' + (me && me.stop === s.id ? ' goal' : ''));
+      const mid = el('div');
+      const jobs = data.cars.filter((c) => c.stop === s.id && c.task).map((c) => c.code);
+      const sub = [s.gio, s.note, jobs.length ? 'Xe ' + jobs.join(', ') : ''].filter(Boolean).join(' · ');
+      const title = el('b', s.name);
+      if (s.qua) title.append(el('span', 'Tặng quà', 'gift'));
+      mid.append(title);
+      if (sub) mid.append(el('p', sub));
+      li.append(el('span', String(i + 1), 'num'), mid);
+      if (isLeader()) li.append(textButton('Sửa', () => openStop(i)));
+      else {
+        const a = el('a', 'Chỉ đường');
+        a.setAttribute('aria-label', 'Chỉ đường đến ' + s.name);
+        a.href = wayTo(s);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        li.append(a);
       }
-      $('wakeLockBtn').className = wakeLockOn
-        ? 'shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-amber-400 text-[11px] font-bold text-amber-900 bg-amber-100'
-        : 'shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-700 bg-slate-50';
-      $('wakeLockLabel').textContent = wakeLockOn ? 'Đang giữ sáng' : 'Giữ sáng';
-      showToast(wakeLockOn ? 'Đã bật giữ sáng màn hình cho Tài xế' : 'Đã tắt giữ sáng màn hình');
-    }
-
-    // ---------- Tab 4: Shared Media ----------
-    function renderMediaTab() {
-      const queued = state.mediaItems.filter(m => m.syncStatus === 'queued').length;
-      $('mediaStatsText').textContent = `${state.mediaItems.length} ảnh trong kho · ${queued > 0 ? queued + ' ảnh chờ mạng' : 'Tất cả đã đồng bộ'}`;
-      $('offlineQueueBar').classList.toggle('hidden', queued === 0);
-      $('offlineQueueText').textContent = `${queued} ảnh đang chờ có 4G/Wi-Fi để đẩy lên Drive`;
-
-      const filters = [
-        { id: 'all', label: 'Tất cả' },
-        ...ROUTE_STOPS.map(s => ({ id: s.id, label: s.name.split(' (')[0] }))
-      ];
-      $('mediaFilterChips').innerHTML = filters.map(f => `
-        <button data-media-filter="${f.id}" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-bold ${state.mediaFilter === f.id ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'}">${f.label}</button>
-      `).join('');
-
-      $('toggleSelectModeBtn').textContent = state.selectMode ? 'Hủy chọn' : 'Chọn nhiều ảnh';
-      $('downloadSelectedBtn').classList.toggle('hidden', !state.selectMode);
-      $('downloadSelectedLabel').textContent = `Tải về (${state.selectedMediaIds.length})`;
-
-      const list = state.mediaFilter === 'all'
-        ? state.mediaItems
-        : state.mediaItems.filter(m => m.stopId === state.mediaFilter);
-
-      $('mediaGrid').innerHTML = list.map(m => {
-        const selected = state.selectedMediaIds.includes(m.id);
-        return `
-          <div data-media-card="${m.id}" class="relative bg-white rounded-2xl overflow-hidden border ${selected ? 'border-teal-600 ring-2 ring-teal-500' : 'border-slate-200'} shadow-sm cursor-pointer">
-            ${m.dataUrl
-              ? `<img src="${m.dataUrl}" alt="${m.label}" class="w-full h-32 object-cover" />`
-              : `<div class="w-full h-32 bg-gradient-to-br ${m.color} flex flex-col items-center justify-center text-white/95">
-                   <i data-lucide="${m.icon}" class="w-8 h-8 mb-1"></i>
-                   <span class="text-[10px] font-bold uppercase tracking-wider opacity-90">${m.stopName}</span>
-                 </div>`}
-            ${m.syncStatus === 'queued'
-              ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-extrabold shadow">Chờ mạng</span>'
-              : '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[9px] font-bold">' + m.vehicleCode + '</span>'}
-            ${state.selectMode
-              ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full ${selected ? 'bg-teal-600 text-white' : 'bg-white/90 text-slate-400'} flex items-center justify-center text-[11px] font-bold border border-slate-300">${selected ? '✓' : ''}</span>`
-              : ''}
-            <div class="p-2">
-              <p class="text-[11px] font-bold text-slate-800 truncate">${m.label}</p>
-              <p class="text-[10px] text-slate-500">${m.uploader} · ${m.time}</p>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      lucide.createIcons();
-    }
-
-    function handleMediaUpload(e) {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      if (driveQueue) {
-        e.target.value = '';
-        queueForDrive(files);
-        return;
-      }
-      const v = state.actor === 'btc' ? getVehicle('v01') : getVehicle(state.actor);
-      const stop = state.mediaFilter === 'all' ? ROUTE_STOPS[2] : ROUTE_STOPS.find(s => s.id === state.mediaFilter) || ROUTE_STOPS[2];
-
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = ev => {
-          state.mediaItems.unshift({
-            id: 'm' + Date.now() + Math.random().toString(16).slice(2, 6),
-            stopId: stop.id,
-            stopName: stop.name.split(' (')[0],
-            vehicleCode: v.code,
-            uploader: v.leader,
-            time: formatNow(),
-            label: file.name.replace(/\.[^.]+$/, '').slice(0, 26),
-            color: 'from-teal-600 to-cyan-700',
-            icon: 'image',
-            syncStatus: state.online ? 'synced' : 'queued',
-            dataUrl: ev.target.result
-          });
-          renderHeaderStats();
-          renderMediaTab();
-        };
-        reader.readAsDataURL(file);
-      });
-      e.target.value = '';
-      showToast(state.online ? `Đã tải ${files.length} ảnh lên kho chung` : `Mất sóng — đã đưa ${files.length} ảnh vào hàng đợi`);
-    }
-
-    // ---------- Tab 5: Convoy List ----------
-    function renderConvoyTab() {
-      const checked = state.vehicles.reduce((s, v) => s + v.checkedInPax, 0);
-      const maxPax = state.vehicles.reduce((s, v) => s + v.maxPax, 0);
-      const gifts = state.vehicles.reduce((s, v) => s + v.giftBoxes, 0);
-      $('statVehicles').textContent = state.vehicles.length;
-      $('statPax').textContent = `${checked}/${maxPax}`;
-      $('statGifts').textContent = gifts;
-
-      $('convoyList').innerHTML = state.vehicles.map(v => {
-        const roleCls = ROLE_META[v.role]?.badge || 'bg-slate-100 text-slate-700';
-        const isFull = v.checkedInPax >= v.maxPax;
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs font-extrabold text-slate-900">${v.name}</span>
-                  <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-0.5">${v.plate} · Trưởng xe: <b>${v.leader}</b></p>
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">TV: ${v.members.join(', ')}</p>
-              </div>
-              ${canEditVehicle(v.id) ? `<button data-edit-vehicle="${v.id}" class="ml-auto shrink-0 px-2.5 h-9 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold">Sửa</button>` : ''}
-              <a href="tel:${v.phone}" class="shrink-0 w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
-                <i data-lucide="phone" class="w-4 h-4"></i>
-              </a>
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <div class="flex items-center gap-1.5">
-                <button data-pax-dec="${v.id}" class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-slate-700">−</button>
-                <span class="text-xs font-extrabold px-1.5 ${isFull ? 'text-emerald-700' : 'text-amber-600'}">${v.checkedInPax}/${v.maxPax} người</span>
-                <button data-pax-inc="${v.id}" class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-slate-700">+</button>
-              </div>
-              <select data-status-sel="${v.id}" class="text-[11px] font-bold rounded-lg border border-slate-200 px-2 py-1 bg-slate-50">
-                ${Object.entries(STATUS_META).map(([k, m]) => `<option value="${k}" ${v.status === k ? 'selected' : ''}>${m.label}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-        `;
-      }).join('');
-      lucide.createIcons();
-    }
-
-    // ---------- Tab Switching ----------
-    function switchTab(tab) {
-      state.activeTab = tab;
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      $('tab-' + tab).classList.remove('hidden');
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.className = active
-          ? 'nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-teal-700 bg-teal-50'
-          : 'nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500';
-      });
-
-      if (tab === 'map') {
-        setTimeout(() => { initMap(); if (map) map.invalidateSize(); renderMapTab(); }, 60);
-      } else if (tab === 'tasks') {
-        renderTasksTab();
-      } else if (tab === 'ptt') {
-        renderPttTab();
-      } else if (tab === 'media') {
-        renderMediaTab();
-      } else if (tab === 'convoy') {
-        renderConvoyTab();
-      }
-      lucide.createIcons();
-    }
-
-    // ---------- Event Wiring ----------
-    function initEvents() {
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-      });
-
-      $('activeActorSelect').addEventListener('change', (e) => {
-        state.actor = e.target.value;
-        if (state.actor !== 'btc') state.selectedVehicleId = state.actor;
-        renderActorSwitcher();
-        renderHeaderStats();
-        switchTab(state.activeTab);
-      });
-
-      $('roleModeBtn').addEventListener('click', () => {
-        if (state.actor === 'btc') {
-          showToast('Bạn đang ở quyền BTC · Toàn quyền');
-          return;
-        }
-        state.roleMode = state.roleMode === 'driver' ? 'member' : 'driver';
-        renderActorSwitcher();
-        if (state.activeTab === 'ptt') renderPttTab();
-        showToast(state.roleMode === 'driver' ? 'Đã chuyển sang chế độ Trưởng xe' : 'Đã chuyển sang chế độ Thành viên');
-      });
-
-      $('networkToggleBtn').addEventListener('click', () => {
-        state.online = !state.online;
-        $('networkDot').className = state.online ? 'w-2 h-2 rounded-full bg-emerald-300' : 'w-2 h-2 rounded-full bg-amber-300';
-        $('networkLabel').textContent = state.online ? 'Trực tuyến' : 'Mất sóng';
-        $('networkToggleBtn').className = state.online
-          ? 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 active:scale-95 transition'
-          : 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-amber-500/35 text-amber-100 border border-amber-300/60 active:scale-95 transition';
-        if (state.online) {
-          const queued = driveQueue ? [] : state.mediaItems.filter(m => m.syncStatus === 'queued');
-          if (queued.length) {
-            queued.forEach(m => m.syncStatus = 'synced');
-            showToast(`Có sóng lại · Đã đồng bộ ${queued.length} ảnh lên Drive`);
-          } else {
-            showToast('Đã kết nối lại mạng 4G');
-          }
-          renderHeaderStats();
-          if (state.activeTab === 'media') renderMediaTab();
-        } else {
-          showToast('Mô phỏng mất sóng · Ảnh/tin thoại sẽ vào hàng đợi');
-        }
-      });
-
-      // Broadcast modal
-      $('editBroadcastBtn').addEventListener('click', () => {
-        $('broadcastInput').value = state.broadcastText;
-        $('broadcastModal').classList.remove('hidden');
-      });
-      $('closeBroadcastModalBtn').addEventListener('click', () => $('broadcastModal').classList.add('hidden'));
-      $('saveBroadcastBtn').addEventListener('click', () => {
-        const val = $('broadcastInput').value.trim();
-        if (val) {
-          state.broadcastText = val;
-          renderHeaderStats();
-          showToast('Đã ghim thông báo mới toàn đoàn');
-        }
-        $('broadcastModal').classList.add('hidden');
-      });
-
-      // Map buttons
-      $('simMoveBtn').addEventListener('click', toggleSimMove);
-      $('fitRouteBtn').addEventListener('click', () => {
-        if (map) {
-          const bounds = L.latLngBounds(ROUTE_STOPS.map(s => [s.lat, s.lng]));
-          map.fitBounds(bounds, { padding: [24, 24] });
-        }
-      });
-
-      // SOS modal
-      $('sosOpenBtn').addEventListener('click', () => {
-        $('sosVehicleSelect').innerHTML = state.vehicles.map(v => `<option value="${v.id}">${v.code} · ${v.leader}</option>`).join('');
-        $('sosVehicleSelect').value = currentVehicleId();
-        $('sosNoteInput').value = '';
-        $('sosModal').classList.remove('hidden');
-      });
-      $('closeSosModalBtn').addEventListener('click', () => $('sosModal').classList.add('hidden'));
-      $('submitSosBtn').addEventListener('click', () => {
-        const vid = $('sosVehicleSelect').value;
-        state.sosAlert = {
-          vehicleId: vid,
-          type: $('sosTypeSelect').value,
-          note: $('sosNoteInput').value.trim()
-        };
-        const v = getVehicle(vid);
-        v.status = 'issue';
-        state.selectedVehicleId = vid;
-        $('sosModal').classList.add('hidden');
-        renderHeaderStats();
-        renderMapTab();
-        if (map) map.setView([v.lat, v.lng], 13);
-        showToast(`Đã phát SOS khẩn cấp cho ${v.code}`);
-      });
-      $('resolveSosBtn').addEventListener('click', () => {
-        if (state.sosAlert) {
-          const v = getVehicle(state.sosAlert.vehicleId);
-          if (v) v.status = 'moving';
-        }
-        state.sosAlert = null;
-        renderHeaderStats();
-        renderMapTab();
-        showToast('Đã đánh dấu hỗ trợ xong sự cố SOS');
-      });
-
-      // Tasks & swaps
-      $('subTabMyTasks').addEventListener('click', () => { state.subTaskTab = 'my'; renderTasksTab(); });
-      $('subTabAllTasks').addEventListener('click', () => { state.subTaskTab = 'all'; renderTasksTab(); });
-      $('openSwapModalBtn').addEventListener('click', openSwapModal);
-      $('closeSwapModalBtn').addEventListener('click', () => $('swapModal').classList.add('hidden'));
-      $('swapTypeTaskBtn').addEventListener('click', () => setSwapType('task'));
-      $('swapTypeGiftBtn').addEventListener('click', () => setSwapType('gift'));
-      $('swapFromSelect').addEventListener('change', refreshSwapModalFields);
-      $('submitSwapBtn').addEventListener('click', submitSwap);
-
-      $('tab-tasks').addEventListener('click', (e) => {
-        const acc = e.target.closest('[data-accept-swap]');
-        const swapBtn = acc || e.target.closest('[data-reject-swap]');
-        if (swapBtn && sync.active) {
-          resolveSharedSwap(acc ? acc.dataset.acceptSwap : swapBtn.dataset.rejectSwap, !!acc);
-          return;
-        }
-        if (acc) {
-          const sw = state.taskSwaps.find(s => s.id === acc.dataset.acceptSwap);
-          if (!sw) return;
-          const fromV = getVehicle(sw.fromVehicleId);
-          const toV = getVehicle(sw.toVehicleId);
-          sw.status = 'accepted';
-          if (sw.type === 'gift') {
-            const actual = Math.min(sw.giftCount, fromV.giftBoxes);
-            fromV.giftBoxes -= actual;
-            toV.giftBoxes += actual;
-            state.swapLog.unshift({ time: formatNow(), text: `${fromV.code} → ${toV.code}: Đã san ${actual} thùng quà` });
-          } else {
-            const t = state.tasks.find(x => x.id === sw.taskId);
-            if (t) {
-              t.vehicleId = toV.id;
-              state.swapLog.unshift({ time: formatNow(), text: `${fromV.code} → ${toV.code}: Đã chuyển "${t.title}"` });
-            }
-          }
-          renderHeaderStats();
-          renderTasksTab();
-          showToast('Đã xác nhận bàn giao 2 chiều');
-          return;
-        }
-        const rej = e.target.closest('[data-reject-swap]');
-        if (rej) {
-          const sw = state.taskSwaps.find(s => s.id === rej.dataset.rejectSwap);
-          if (sw) sw.status = 'rejected';
-          renderHeaderStats();
-          renderTasksTab();
-          showToast('Đã từ chối yêu cầu đổi');
-        }
-      });
-
-      $('tab-tasks').addEventListener('change', (e) => {
-        if (e.target.dataset.toggleTask) {
-          const t = state.tasks.find(x => x.id === e.target.dataset.toggleTask);
-          if (t) {
-            t.done = e.target.checked;
-            renderTasksTab();
-          }
-        }
-      });
-
-      // PTT
-      $('pttChanDrivers').addEventListener('click', () => { state.pttChannel = 'drivers'; renderPttTab(); });
-      $('pttChanAll').addEventListener('click', () => { state.pttChannel = 'all'; renderPttTab(); });
-      $('wakeLockBtn').addEventListener('click', toggleWakeLock);
-
-      const holdBtn = $('pttHoldBtn');
-      holdBtn.addEventListener('mousedown', startPttRecording);
-      holdBtn.addEventListener('touchstart', startPttRecording, { passive: false });
-      window.addEventListener('mouseup', stopPttRecording);
-      window.addEventListener('touchend', stopPttRecording);
-
-      $('pttClipsList').addEventListener('click', (e) => {
-        const playBtn = e.target.closest('[data-play-clip]');
-        if (!playBtn) return;
-        const clip = state.pttClips.find(c => c.id === playBtn.dataset.playClip);
-        if (!clip) return;
-        if (clip.audioUrl) {
-          const audio = new Audio(clip.audioUrl);
-          audio.play().catch(() => showToast('Không phát được audio'));
-          showToast(`Đang phát tin thoại của ${clip.vehicleCode} (${clip.duration}s)`);
-        } else {
-          playChime(620, 0.16);
-          showToast(`Phát mô phỏng ${clip.vehicleCode}: "${clip.note}"`);
-        }
-      });
-
-      // Media
-      $('mediaFileInput').addEventListener('change', handleMediaUpload);
-      $('syncQueueNowBtn').addEventListener('click', () => {
-        if (driveQueue) {
-          if (!canUpload()) return showToast('Đang mất sóng, ảnh vẫn được giữ trong hàng đợi');
-          driveQueue.flush();
-          return;
-        }
-        if (!state.online) {
-          showToast('Đang mất sóng — hãy bật lại nút Trực tuyến ở góc trên');
-          return;
-        }
-        state.mediaItems.forEach(m => m.syncStatus = 'synced');
-        renderHeaderStats();
-        renderMediaTab();
-        showToast('Đã đồng bộ toàn bộ ảnh lên kho chung');
-      });
-      $('toggleSelectModeBtn').addEventListener('click', () => {
-        state.selectMode = !state.selectMode;
-        if (!state.selectMode) state.selectedMediaIds = [];
-        renderMediaTab();
-      });
-      $('downloadSelectedBtn').addEventListener('click', () => {
-        if (!state.selectedMediaIds.length) {
-          showToast('Hãy chạm chọn ít nhất 1 ảnh');
-          return;
-        }
-        if (driveQueue) return $('openDriveFolderBtn').click();
-        showToast(`Đã chuẩn bị gói tải về (${state.selectedMediaIds.length} ảnh gốc)`);
-        state.selectMode = false;
-        state.selectedMediaIds = [];
-        renderMediaTab();
-      });
-      $('openDriveFolderBtn').addEventListener('click', () => {
-        const folder = window.DRIVE_CONFIG?.folderUrl;
-        if (folder) window.open(folder, '_blank', 'noopener');
-        else showToast('Chưa cấu hình thư mục Google Drive (xem DRIVE.md)');
-      });
-      $('mediaFilterChips').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-media-filter]');
-        if (!btn) return;
-        state.mediaFilter = btn.dataset.mediaFilter;
-        renderMediaTab();
-      });
-      $('mediaGrid').addEventListener('click', (e) => {
-        const card = e.target.closest('[data-media-card]');
-        if (!card) return;
-        const id = card.dataset.mediaCard;
-        if (state.selectMode) {
-          if (state.selectedMediaIds.includes(id)) {
-            state.selectedMediaIds = state.selectedMediaIds.filter(x => x !== id);
-          } else {
-            state.selectedMediaIds.push(id);
-          }
-          renderMediaTab();
-        } else {
-          const item = state.mediaItems.find(m => m.id === id);
-          if (item) showToast(`${item.label} · ${item.vehicleCode} (${item.stopName})`);
-        }
-      });
-
-      // Convoy roll-call & status
-      $('convoyList').addEventListener('click', (e) => {
-        const dec = e.target.closest('[data-pax-dec]');
-        const inc = e.target.closest('[data-pax-inc]');
-        if (dec) {
-          const v = getVehicle(dec.dataset.paxDec);
-          if (v && v.checkedInPax > 0) { v.checkedInPax -= 1; renderHeaderStats(); renderConvoyTab(); }
-        } else if (inc) {
-          const v = getVehicle(inc.dataset.paxInc);
-          if (v && v.checkedInPax < v.maxPax) { v.checkedInPax += 1; renderHeaderStats(); renderConvoyTab(); }
-        }
-      });
-      $('convoyList').addEventListener('change', (e) => {
-        const sid = e.target.dataset.statusSel;
-        if (sid) {
-          const v = getVehicle(sid);
-          if (v) { v.status = e.target.value; showToast(`${v.code} → ${STATUS_META[v.status].label}`); }
-        }
-      });
-    }
-
-    // ---------- Đồng bộ ----------
-    let sync = { active: false, flush() {} };
-
-    let sharedSignature = '';
-    function refreshShared() {
-      // Chỉ có vị trí xe đổi thì không vẽ lại các tab khác, tránh làm đóng menu đang mở.
-      const signature = JSON.stringify([state.broadcastText, state.sosAlert, state.tasks, state.taskSwaps, state.swapLog,
-        state.vehicles.map(({ lat, lng, gpsAt, ...rest }) => rest)]);
-      if (signature === sharedSignature) {
-        if (state.activeTab === 'map') renderMapTab();
-        return;
-      }
-      sharedSignature = signature;
-      renderActorSwitcher();
-      renderHeaderStats();
-      switchTab(state.activeTab);
-    }
-
-    async function resolveSharedSwap(id, accept) {
-      if (!sync.resolveSwap) return showToast('Đang kết nối, thử lại sau giây lát');
-      try {
-        const result = await sync.resolveSwap(id, accept, formatNow());
-        showToast({
-          accepted: 'Đã xác nhận bàn giao 2 chiều',
-          rejected: 'Đã từ chối yêu cầu đổi',
-          stale: 'Yêu cầu này đã được xử lý',
-          'not-enough': 'Xe chuyển không còn đủ thùng quà'
-        }[result]);
-      } catch (err) {
-        showToast('Cần có mạng để xác nhận bàn giao');
-      }
-    }
-
-    // ---------- GPS ----------
-    let gpsVehicleId = null;
-    let gpsWakeLock = null;
-    const gps = ConvoyGps.createSharer({
-      geolocation: navigator.geolocation,
-      distanceKm: haversineKm,
-      onPosition(pos) {
-        const v = getVehicle(gpsVehicleId);
-        if (!v) return;
-        Object.assign(v, pos);
-        sync.flush();
-        if (state.activeTab === 'map') renderMapTab();
-      },
-      onError(err) {
-        if (err.code === 1) {
-          stopGps();
-          showToast('Bạn chưa cho phép truy cập vị trí');
-        } else {
-          showToast('Chưa lấy được vị trí, sẽ thử lại');
-        }
-      }
+      return li;
     });
+    if (!items.length) items.push(el('li', 'Chưa có hành trình.', 'muted'));
+    $('route').replaceChildren(...items);
+  }
 
-    function gpsLabel(v) {
-      if (!v.gpsAt) return 'Vị trí mẫu (chưa chia sẻ GPS)';
-      const min = Math.floor((Date.now() - v.gpsAt) / 60000);
-      return (ConvoyGps.isLive(v, Date.now()) ? 'GPS cập nhật ' : 'Mất tín hiệu, lần cuối ') + (min < 1 ? 'vừa xong' : `${min} phút trước`);
+  const plain = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  function renderCars() {
+    if (isLeader()) {
+      const keep = $('cStop').value;
+      $('cStop').replaceChildren(new Option('Chưa chọn', ''), ...data.route.map((s, i) => new Option(`Điểm ${i + 1}: ${s.name}`, s.id)));
+      $('cStop').value = stopOf(keep) ? keep : '';
+      if (!editCar && !$('cName').value) $('cCode').value = Doan.nextCode(data.cars);
     }
+    const q = plain($('search').value.trim());
+    const list = data.cars.filter((c) => c.id !== myCar);   // xe của mình đã nằm trên đầu trang
+    const found = list.filter((c) => plain([c.code, c.name, c.type, c.plate, c.leader, c.task, ...(data.phones[c.id] || [])].join(' ')).includes(q));
+    $('listTitle').textContent = isLeader() ? `Danh sách đoàn xe (${list.length})` : `Các xe khác trong đoàn (${list.length})`;
+    $('carList').replaceChildren(...found.map((c) => carCard(c, 'li')));
+    if (!found.length) $('carList').append(el('li', q ? 'Không tìm thấy xe nào.' : 'Chưa có xe nào.', 'muted'));
+  }
 
-    function renderGpsButton() {
-      $('gpsShareBtn').textContent = gps.active ? `Đang chia sẻ GPS ${getVehicle(gpsVehicleId).code} · Chạm để tắt` : 'Chia sẻ GPS xe tôi';
-    }
+  const ORDER = [['move', 'Đang di chuyển'], ['rest', 'Đang dừng'], ['there', 'Đã đến điểm'], ['got', 'Sẵn sàng'], ['wait', 'Đang chuẩn bị'], ['none', 'Chưa có nhiệm vụ']];
+  function report() {
+    const states = data.cars.map((c) => ({ c, key: stateOf(c).key }));
+    const counts = ORDER.map(([key, label]) => ({ key, label, n: states.filter((x) => x.key === key).length })).filter((x) => x.n);
+    const stops = data.route.map((s) => ({ s, jobs: states.filter((x) => x.c.stop === s.id && x.c.task) })).filter((x) => x.jobs.length);
+    return { counts, stops, jobs: data.cars.filter((c) => c.task).length };
+  }
+  function renderReport() {
+    const r = report();
+    $('nums').replaceChildren(...[[data.cars.length, 'xe'], [r.jobs, 'xe có nhiệm vụ'], [data.route.length, 'điểm dừng']].map(([n, t]) => {
+      const d = el('div'); d.append(el('strong', String(n)), el('span', t, 'muted')); return d;
+    }));
+    $('byStatus').replaceChildren(...r.counts.map((x) => {
+      const d = el('div', '', 'row'); d.style.padding = '5px 0';
+      d.append(el('span', x.label, 'badge ' + x.key), el('b', x.n + ' xe')); return d;
+    }));
+    $('byStop').replaceChildren(...r.stops.map((x) => {
+      const d = el('div', '', 'card');
+      d.append(el('b', x.s.name));
+      x.jobs.forEach(({ c }) => d.append(line('task', c.code + ': ' + c.task)));
+      return d;
+    }));
+    if (!r.stops.length) $('byStop').append(el('p', 'Chưa có xe nào được ghi nhiệm vụ.', 'muted'));
+  }
 
-    async function keepScreenOn() {
-      try { gpsWakeLock = await navigator.wakeLock.request('screen'); } catch (e) { gpsWakeLock = null; }
-    }
-
-    function stopGps() {
-      gps.stop();
-      if (gpsWakeLock) gpsWakeLock.release().catch(() => {});
-      gpsWakeLock = null;
-      renderGpsButton();
-    }
-
-    function toggleGps() {
-      if (gps.active) return stopGps();
-      if (state.actor === 'btc' || state.roleMode !== 'driver') {
-        return showToast('Hãy chọn xe của bạn ở vai Trưởng xe trước (mỗi xe chỉ 1 máy phát)');
-      }
-      if (!navigator.geolocation) return showToast('Máy này không hỗ trợ GPS');
-      if (state.simMoving) toggleSimMove();
-      gpsVehicleId = state.actor;
-      gps.start();
-      keepScreenOn();
-      renderGpsButton();
-      showToast('Giữ app mở trên màn hình để tiếp tục phát GPS');
-    }
-
-    $('gpsShareBtn').addEventListener('click', toggleGps);
-    // Đổi xe hoặc đổi vai thì ngừng phát, tránh gửi nhầm vị trí.
-    $('activeActorSelect').addEventListener('change', () => { if (gps.active) stopGps(); });
-    $('roleModeBtn').addEventListener('click', () => { if (gps.active && state.roleMode !== 'driver') stopGps(); });
-    document.addEventListener('visibilitychange', () => { if (gps.active && !document.hidden) keepScreenOn(); });
-    setInterval(() => { if (state.activeTab === 'map') renderMapTab(); }, 30000);
-
-    // ---------- Sửa thông tin xe ----------
-    let editingVehicleId = null;
-    const PROFILE_FIELDS = ['name', 'plate', 'leader', 'phone', 'members', 'maxPax'];
-
-    function canEditVehicle(id) {
-      return state.actor === 'btc' || (state.actor === id && state.roleMode === 'driver');
-    }
-
-    $('convoyList').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-edit-vehicle]');
-      if (!btn) return;
-      editingVehicleId = btn.dataset.editVehicle;
-      const v = getVehicle(editingVehicleId);
-      PROFILE_FIELDS.forEach(f => { $('edit_' + f).value = f === 'members' ? v.members.join(', ') : v[f]; });
-      $('vehicleModal').classList.remove('hidden');
+  function render() {
+    if ($('app').hidden) return;
+    const t = data.trip;
+    $('headTitle').textContent = isLeader() ? 'Điều phối đoàn' : 'Đoàn xe của tôi';
+    $('headSub').textContent = t.tenDoan || 'Đoàn Xe Thiện Nguyện';
+    const me = data.cars.find((c) => c.id === myCar);
+    $('role').textContent = isLeader() ? 'Admin' : me ? me.code : 'Thành viên';
+    $('tripCard').hidden = isLeader() && (tab === 'map' || tab === 'report');
+    $('tripName').textContent = 'Hành trình: ' + (t.ten || 'chưa đặt tên');
+    $('tripStats').textContent = [data.cars.length + ' xe', t.km ? Number(t.km).toLocaleString('vi-VN') + ' km' : '', data.route.length + ' điểm dừng'].filter(Boolean).join(' • ');
+    $('adminTools').hidden = !isLeader();
+    renderRoute();
+    $('nav').hidden = !isLeader();
+    // Thành viên: mọi thứ trên một trang. Admin: chia theo mục.
+    const open = !isLeader() ? ['home', 'chat', 'map', 'cars'] : tab === 'home' ? ['home', 'chat', 'cars'] : [tab];
+    for (const x of ['home', 'chat', 'cars', 'map', 'report']) $('tab-' + x).hidden = !open.includes(x);
+    document.querySelectorAll('nav button').forEach((b) => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    const draw = { home: renderHome, chat: renderChat, cars: renderCars, map: drawMap, report: renderReport };
+    open.forEach((x) => draw[x]());
+    renderUnread();
+  }
+  // ---- Nhắn tin ----
+  const meId = () => myCar || 'truongdoan';
+  let drawn = '';
+  let chatSeen = false;      // khung nhắn tin có đang nằm trên màn hình không
+  function clock(at) {
+    const d = new Date(at);
+    const hm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? hm : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) + ' ' + hm;
+  }
+  function renderChat() {
+    const names = Object.fromEntries(data.cars.map((c) => [c.id, `${c.code} · ${c.name}`]));
+    const key = JSON.stringify([meId(), data.msgs, names, tapeId]);
+    if (key === drawn) return;      // giữ nguyên chỗ đang cuộn khi không có gì mới
+    const box = $('msgs');
+    const first = !drawn;
+    const last = data.msgs[data.msgs.length - 1];
+    const follow = first || box.scrollHeight - box.scrollTop - box.clientHeight < 60 || (last && last.xe === meId());
+    drawn = key;
+    box.replaceChildren(...data.msgs.map((m) => {
+      const own = m.xe === meId();
+      const d = el('div', '', 'msg' + (own ? ' own' : m.xe === 'truongdoan' ? ' boss' : ''));
+      const who = own ? 'Bạn' : m.xe === 'truongdoan' ? 'Admin' : names[m.xe] || 'Xe đã rời đoàn';
+      d.append(el('small', `${who} · ${m.pending ? 'đang gửi' : clock(m.at)}`));
+      if (m.am) {
+        const on = tapeId === m.am;
+        const b = el('button', '', 'play');
+        b.type = 'button';
+        b.append(icon(on ? 'stop' : 'play'), el('span', on ? 'Đang nghe, bấm để dừng' : `Tin thoại ${m.giay} giây`));
+        b.addEventListener('click', () => (on ? stopTape() : playTape(m.am)));
+        d.append(b);
+      } else d.append(el('span', m.noi));
+      return d;
+    }));
+    if (!data.msgs.length) box.append(el('p', 'Chưa có tin nào. Bạn mở lời với cả đoàn nhé.', 'muted'));
+    if (follow) box.scrollTop = box.scrollHeight;
+  }
+  function renderUnread() {
+    if (chatSeen && !document.hidden && data.msgs.length) mem.set(K + 'docden', String(data.msgs[data.msgs.length - 1].at));
+    const read = Number(mem.get(K + 'docden')) || 0;
+    const n = chatSeen ? 0 : data.msgs.filter((m) => m.at > read && m.xe !== meId()).length;
+    $('unread').hidden = !n;
+    $('unread').textContent = n > 9 ? '9+' : String(n);
+    $('toChat').setAttribute('aria-label', n ? `Tới phần nhắn tin, ${n} tin mới` : 'Tới phần nhắn tin');
+  }
+  if (window.IntersectionObserver) {
+    const eye = new IntersectionObserver((x) => { chatSeen = x[x.length - 1].isIntersecting; renderUnread(); }, { threshold: .6 });
+    eye.observe($('msgs'));
+  }
+  $('toChat').addEventListener('click', () => {
+    if (isLeader() && tab !== 'home') go('home');
+    $('tab-chat').scrollIntoView({ block: 'center' });
+    $('msgs').scrollTop = $('msgs').scrollHeight;
+  });
+  $('chatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('chatText').value.trim();
+    if (!text) return;
+    $('chatText').value = '';
+    $('chatError').textContent = '';
+    store.send(meId(), text).catch((err) => {
+      console.error(err);
+      $('chatError').textContent = 'Tin chưa gửi được. ' + why(err);
+      if (!$('chatText').value) $('chatText').value = text;
     });
-    $('closeVehicleModalBtn').addEventListener('click', () => $('vehicleModal').classList.add('hidden'));
-    $('saveVehicleBtn').addEventListener('click', () => {
-      const result = ConvoyProfile.parse(Object.fromEntries(PROFILE_FIELDS.map(f => [f, $('edit_' + f).value])));
-      if (result.error) return showToast(result.error);
-      const v = getVehicle(editingVehicleId);
-      ConvoyProfile.apply(v, result.value);
-      ConvoyProfile.save(localStorage, v.id, result.value);
-      $('vehicleModal').classList.add('hidden');
-      renderActorSwitcher();
-      renderHeaderStats();
-      renderConvoyTab();
-      showToast(`Đã lưu thông tin ${v.code}`);
+  });
+
+  // ---- Tin thoại trong khung chat: lưu lại, bấm mới nghe ----
+  const MAX_NOTE = 60;
+  let tapeId = null, tape = null, tapeTimer = 0;
+  let note = null;             // tin thoại đang ghi
+  function stopTape() {
+    clearTimeout(tapeTimer);
+    if (tape) tape.stop();
+    tapeId = null;
+    if (!$('tab-chat').hidden) renderChat();
+  }
+  async function playTape(id) {
+    chatSay('');
+    BoDam.session('playback');
+    const ready = BoDam.unlock();
+    stopTape();
+    tapeId = id;
+    renderChat();
+    try {
+      const [text] = await Promise.all([store.note(id), ready]);
+      if (tapeId !== id) return;
+      if (!text) throw new Error('missing');
+      if (!tape) tape = BoDam.player();
+      text.split(',').forEach((t) => tape.play(t));
+      tapeTimer = setTimeout(stopTape, tape.left() * 1000 + 200);
+    } catch (e) {
+      console.error(e);
+      if (tapeId !== id) return;
+      stopTape();
+      chatSay('Chưa tải được tin thoại. Hãy kiểm tra mạng rồi thử lại.');
+    }
+  }
+  const micError = (e) => e.name === 'NotAllowedError' ? 'Điện thoại chưa cho phép dùng micro. Hãy bật quyền micro cho trình duyệt.' : 'Không mở được micro trên máy này.';
+  async function startNote() {
+    if (note || talk) return;
+    chatSay('');
+    stopTape();
+    const me = note = { packets: [], from: 0, timer: 0, stop: null };
+    const bar = (t) => { $('noteText').textContent = t; };
+    $('chatForm').hidden = true;
+    $('noteBar').hidden = false;
+    $('noteSend').disabled = true;
+    bar('Đang mở micro…');
+    const keep = (t) => { me.packets.push(t); };
+    try {
+      me.stop = await BoDam.capture(keep).catch((e) => {
+        if (!DEMO) throw e;
+        me.fake = true;
+        return BoDam.fakeCapture(keep);
+      });
+    } catch (e) {
+      console.error(e);
+      if (note === me) { closeNote(); chatSay(micError(e)); }
+      return;
+    }
+    if (note !== me) { me.stop(); return; }    // đã bấm Huỷ trong lúc chờ micro
+    me.from = Date.now();
+    $('noteSend').disabled = false;
+    const tick = () => {
+      const s = Math.floor((Date.now() - me.from) / 1000);
+      bar(`Đang ghi… ${s} giây`);
+      if (s >= MAX_NOTE) sendNote();
+    };
+    tick();
+    me.timer = setInterval(tick, 250);
+  }
+  function closeNote() {
+    const me = note;
+    note = null;
+    if (me) { clearInterval(me.timer); if (me.stop) me.stop(); }
+    $('noteBar').hidden = true;
+    $('chatForm').hidden = false;
+    return me;
+  }
+  function sendNote() {
+    const me = closeNote();
+    if (!me || !me.packets.length) return;
+    const seconds = Math.max(1, Math.round((Date.now() - me.from) / 1000));
+    if (me.fake) chatSay('Bản xem thử không dùng được micro nên thay bằng tiếng mẫu.');
+    store.sendNote(meId(), { text: me.packets.join(','), seconds }).catch((e) => {
+      console.error(e);
+      chatSay('Chưa gửi được tin thoại. ' + why(e));
     });
-    // Đổi vai thì vẽ lại để nút Sửa hiện đúng quyền.
-    $('roleModeBtn').addEventListener('click', () => { if (state.activeTab === 'convoy') renderConvoyTab(); });
+  }
+  $('noteMic').addEventListener('click', startNote);
+  $('noteSend').addEventListener('click', sendNote);
+  $('noteDrop').addEventListener('click', closeNote);
 
-    // ---------- Kho ảnh Google Drive ----------
-    let driveQueue = null;
-    const canUpload = () => state.online && navigator.onLine;
+  // ---- Bộ đàm: phát trực tiếp, không lưu ----
+  let link = null;             // đường truyền
+  let radio = false;           // đang bật nghe
+  let stopListen = null;
+  let onKey = null;            // khoá kênh đang nghe
+  let onAir = null;            // xe khác đang nói
+  let airTimer = 0;
+  let talk = null;             // lần mình đang nói
+  let out = null;              // loa
+  const chatSay = (t) => { $('chatError').textContent = t; };
+  function whoIs(xe) {
+    if (xe === 'truongdoan') return 'Admin';
+    const c = data.cars.find((x) => x.id === xe);
+    return c ? `${c.code} · ${c.name}` : 'Một xe';
+  }
+  function openLink() {
+    if (link) return link;
+    if (DEMO) return link = BoDam.demoLink();
+    if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.databaseURL || !firebase.database) return null;
+    return link = BoDam.firebaseLink({ rtdb: firebase.database(), serverTime: () => firebase.database.ServerValue.TIMESTAMP });
+  }
+  function drawTalk() {
+    const b = $('talk');
+    b.classList.toggle('on', !!talk);
+    b.classList.toggle('busy', !talk && !!onAir);
+    $('talkText').textContent = talk ? talk.text : onAir ? whoIs(onAir) + ' đang nói' : 'Bộ đàm';
+    $('air').hidden = !onAir;
+    $('air').textContent = onAir ? 'Đang nghe ' + whoIs(onAir) : '';
+    $('radio').setAttribute('aria-pressed', String(radio));
+    $('radio').textContent = radio ? 'Loa đang bật' : 'Bật loa';
+  }
+  function setAir(xe) {
+    onAir = xe;
+    clearTimeout(airTimer);
+    if (xe) airTimer = setTimeout(() => setAir(null), 40000);
+    drawTalk();
+  }
+  // Khoá kênh đổi khi admin gỡ một số, nên phải nghe lại theo khoá mới.
+  function tune() {
+    if (isLeader() && data.radioKey === null && store.newRadioKey) {
+      data.radioKey = undefined;
+      store.newRadioKey().catch((e) => console.error(e));
+    }
+    const key = radio ? data.radioKey || null : null;
+    if (key === onKey) return;
+    if (stopListen) { stopListen(); stopListen = null; }
+    setAir(null);
+    onKey = key;
+    if (!key) return;
+    stopListen = openLink().listen(key, {
+      start(xe, lan) { if (talk && talk.lan === lan) return; stopTape(); setAir(xe); },
+      packet(text, lan) { if (lan !== lastTalk) out.play(text); },
+      // Chờ loa phát hết phần còn lại rồi mới báo là kênh trống.
+      end() { const xe = onAir; clearTimeout(airTimer); airTimer = setTimeout(() => { if (onAir === xe) setAir(null); }, out.left() * 1000); },
+      error(e) { console.error(e); chatSay('Bộ đàm bị ngắt. Hãy tắt loa rồi bật lại.'); }
+    });
+  }
+  let lastTalk = '';           // mã lần mình vừa nói, để không nghe lại tiếng mình
+  function setRadio(on) {
+    if (on && !openLink()) { chatSay('Bộ đàm chưa được cài đặt.'); return false; }
+    if (on) {
+      if (!out) out = BoDam.player();
+      BoDam.session('playback');
+      BoDam.unlock().catch((e) => console.error(e));
+      keepOn();
+    }
+    radio = on;
+    if (!on && out) out.stop();
+    tune();
+    if (!on) releaseLock();
+    drawTalk();
+    return true;
+  }
+  $('radio').addEventListener('click', () => { chatSay(''); setRadio(!radio); });
 
-    // Mã gửi ảnh: lấy mã chuyến đã lưu, chưa có thì hỏi một lần.
-    function uploadCode() {
-      let code = localStorage.getItem('uploadCode') || localStorage.getItem('tripId');
-      if (!code) {
-        code = (prompt('Nhập mã chuyến để gửi ảnh lên Drive:') || '').trim();
-        if (code) localStorage.setItem('uploadCode', code);
+  async function startTalk() {
+    if (talk) return;
+    if (note) { chatSay('Hãy gửi hoặc huỷ tin thoại đang ghi trước.'); return; }
+    chatSay('');
+    stopTape();
+    if (onAir) { chatSay(whoIs(onAir) + ' đang nói. Chờ một chút nhé.'); return; }
+    if (!radio && !setRadio(true)) return;
+    if (!data.radioKey) { chatSay('Chưa kết nối được bộ đàm. Hãy thử lại.'); return; }
+    const me = talk = { held: true, text: 'Đang mở kênh…', wait: [], line: null, stop: null, from: 0, timer: 0, lan: '' };
+    drawTalk();
+    const give = (t) => { if (me.line) me.line.send(t).catch((e) => console.error(e)); else me.wait.push(t); };
+    const mic = BoDam.capture(give).catch((e) => {
+      if (DEMO) { me.fake = true; return BoDam.fakeCapture(give); }
+      throw Object.assign(e, { mic: true });
+    });
+    const [m, c] = await Promise.allSettled([mic, openLink().claim(data.radioKey, meId())]);
+    if (m.status === 'fulfilled') me.stop = m.value;
+    if (c.status === 'fulfilled' && c.value.lan) me.line = c.value;
+    const bad = m.reason || c.reason;
+    if (bad || !me.line || !me.held) {
+      if (bad) {
+        console.error(bad);
+        chatSay(!bad.mic ? 'Chưa kết nối được bộ đàm. Hãy kiểm tra mạng rồi thử lại.'
+          : micError(bad));
+      } else if (!me.line) chatSay(whoIs(c.value.busy) + ' đang nói. Chờ một chút nhé.');
+      else chatSay('Kênh đã sẵn sàng. Giữ nút, nói xong rồi thả.');
+      me.held = false;
+      finishTalk(me);
+      return;
+    }
+    me.lan = lastTalk = me.line.lan;
+    me.wait.splice(0).forEach(give);
+    me.from = Date.now();
+    if (navigator.vibrate) navigator.vibrate(40);
+    const tick = () => {
+      const s = Math.floor((Date.now() - me.from) / 1000);
+      me.text = `Đang phát… ${s} giây`;
+      drawTalk();
+      if (s >= BoDam.MAX_TALK) { chatSay('Mỗi lần nói tối đa 30 giây.'); stopTalk(); }
+    };
+    tick();
+    me.timer = setInterval(tick, 250);
+  }
+  function finishTalk(me) {
+    clearInterval(me.timer);
+    if (me.stop) me.stop();          // gửi nốt gói cuối rồi mới nhả kênh
+    if (me.line) me.line.end().catch((e) => console.error(e));
+    if (talk === me) talk = null;
+    drawTalk();
+  }
+  function stopTalk() {
+    const me = talk;
+    if (!me || !me.held) return;
+    me.held = false;
+    if (!me.from) return;            // kênh chưa mở xong, startTalk sẽ tự dọn
+    if (me.fake) chatSay('Bản xem thử: xe XT-05 sẽ đáp lại bằng tiếng mẫu.');
+    finishTalk(me);
+  }
+  $('talk').addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    try { $('talk').setPointerCapture(e.pointerId); } catch (err) {}
+    startTalk();
+  });
+  for (const x of ['pointerup', 'pointercancel']) $('talk').addEventListener(x, stopTalk);
+  $('talk').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('talk').addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); startTalk(); } });
+  $('talk').addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stopTalk(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopTalk();
+    else if (radio) BoDam.unlock().catch(() => {});
+  });
+
+  function go(to) {
+    tab = to;
+    said('');
+    $('copyNote').textContent = '';
+    render();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+  $('search').addEventListener('input', renderCars);
+  $('stepBtn').addEventListener('click', async () => {
+    const me = data.cars.find((c) => c.id === myCar);
+    $('stepBtn').disabled = true;
+    try { await store.accept(me); } catch (e) { said(why(e)); }
+    $('stepBtn').disabled = false;
+  });
+  $('copy').addEventListener('click', async () => {
+    const r = report();
+    const text = [`BÁO CÁO ${data.trip.ten || 'CHUYẾN ĐI'}`, `Lúc ${new Date().toLocaleString('vi-VN')}`,
+      `Tổng ${data.cars.length} xe, ${data.route.length} điểm dừng`, ...r.counts.map((x) => `- ${x.label}: ${x.n} xe`),
+      ...r.stops.flatMap((x) => [x.s.name + ':', ...x.jobs.map(({ c }) => `- ${c.code}: ${c.task}`)])].join('\n');
+    try { await navigator.clipboard.writeText(text); $('copyNote').textContent = 'Đã copy. Mở Zalo và dán vào nhóm.'; }
+    catch (e) { $('copyNote').textContent = 'Trình duyệt không cho copy. Bạn chụp màn hình trang này nhé.'; }
+  });
+
+  // ---- Việc của admin ----
+  // Nút xoá phải bấm hai lần.
+  function twice(btn, label, work) {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.sure) { delete btn.dataset.sure; btn.textContent = label; work(); return; }
+      btn.dataset.sure = '1';
+      btn.textContent = 'Bấm lần nữa để xoá';
+      setTimeout(() => { delete btn.dataset.sure; btn.textContent = label; }, 4000);
+    });
+  }
+  const said = (t) => { $('note').textContent = t; };
+
+  function setGroup(g) {
+    group = g;
+    $('chips').replaceChildren(...GROUPS.map((x) => {
+      const b = el('button', x);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(x === g));
+      b.addEventListener('click', () => setGroup(x));
+      return b;
+    }));
+  }
+  function openCar(c, signup) {
+    editCar = c;
+    fromSignup = signup ? signup.so : null;
+    $('assign').hidden = false;
+    $('stopForm').hidden = $('tripForm').hidden = true;
+    const v = c || (signup ? { name: 'Xe ' + signup.ten, type: signup.xe, leader: signup.ten } : {});
+    $('formTitle').textContent = c ? 'Sửa ' + c.code : 'Thêm xe';
+    $('cCode').value = v.code || Doan.nextCode(data.cars);
+    $('cName').value = v.name || '';
+    $('cType').value = v.type || '';
+    $('cPlate').value = v.plate || '';
+    $('cLeader').value = v.leader || '';
+    $('cPhones').value = signup ? signup.so : (data.phones[v.id] || []).join(', ');
+    $('cStop').value = v.stop || '';
+    $('cTask').value = v.task || '';
+    setGroup(v.group || GROUPS[1]);
+    $('carDelete').hidden = !c;
+    $('carError').textContent = '';
+  }
+  function showForm(c, signup) {
+    openCar(c, signup);
+    $('assign').scrollIntoView({ block: 'start' });
+    window.scrollBy(0, -80);
+  }
+  const closeCar = () => { $('assign').hidden = true; editCar = null; };
+  $('carCancel').addEventListener('click', closeCar);
+  $('cta').addEventListener('click', () => { said(''); showForm(null); });
+  $('carForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (id) => $(id).value.trim();
+    const id = editCar ? editCar.id : undefined;
+    const nums = Doan.phones($('cPhones').value);
+    const fail = (t) => { $('carError').textContent = t; };
+    const code = v('cCode').toUpperCase();
+    if (!code) return fail('Hãy nhập ID xe.');
+    if (data.cars.some((c) => c.id !== id && c.code === code)) return fail(`ID ${code} đã cấp cho xe khác.`);
+    if (!v('cName')) return fail('Hãy nhập tên xe.');
+    if (nums.error) return fail(nums.error);
+    if ((data.phones.admin || []).some((x) => nums.value.includes(x))) return fail('Đây là số của admin. Xe này cần một số khác.');
+    const owner = data.cars.find((c) => c.id !== id && (data.phones[c.id] || []).some((x) => nums.value.includes(x)));
+    if (owner) return fail(`Có số đã thuộc ${owner.code}. Mỗi số chỉ thuộc một xe.`);
+    if (v('cTask') && !v('cStop')) return fail('Hãy chọn điểm đến cho nhiệm vụ.');
+    const car = { id, code, name: v('cName'), type: v('cType'), plate: v('cPlate').toUpperCase(), leader: v('cLeader'), group, stop: v('cStop'), task: v('cTask') };
+    busy($('carForm'), 'carError', async () => {
+      await store.saveCar(car, nums.value, data.phones[id] || [], fromSignup);
+      closeCar();
+      said(`Đã lưu ${code}, cả đoàn đã thấy.`);
+      window.scrollTo(0, 0);
+    });
+  });
+  twice($('carDelete'), 'Xoá xe này', () => busy($('carForm'), 'carError', async () => {
+    const { id, code } = editCar;
+    await store.deleteCar(id, data.phones[id] || []);
+    closeCar();
+    said(`Đã xoá ${code}.`);
+    window.scrollTo(0, 0);
+  }));
+
+  $('editTrip').addEventListener('click', () => {
+    closeCar();
+    $('stopForm').hidden = true;
+    $('tripForm').hidden = false;
+    $('tGroup').value = data.trip.tenDoan || '';
+    $('tName').value = data.trip.ten || '';
+    $('tKm').value = data.trip.km || '';
+    $('tDay').value = data.trip.ngay || '';
+    $('tText').value = data.trip.gioiThieu || '';
+    $('tBack').value = data.trip.ngayVe || '';
+    $('tCare').value = data.trip.doanLo || '';
+    $('tNeed').value = data.trip.chuanBi || '';
+    $('tHow').value = data.trip.cachDi === undefined ? HOW : data.trip.cachDi;
+    $('tOpen').checked = !!data.trip.nhan;
+    $('tripError').textContent = '';
+    $('tripForm').scrollIntoView({ block: 'start' });
+    window.scrollBy(0, -80);
+  });
+  $('editWay').addEventListener('click', () => { $('trail').open = true; $('trail').scrollIntoView({ block: 'center' }); });
+  $('peek').addEventListener('click', () => showIntro());
+  $('copyLink').addEventListener('click', async () => {
+    if (DEMO) { said('App thật sẽ copy link để bạn gửi Zalo hoặc Facebook.'); return; }
+    const link = location.origin + location.pathname;
+    try { await navigator.clipboard.writeText(link); said('Đã copy link mời.'); } catch (e) { said('Link mời: ' + link); }
+  });
+  $('tripCancel').addEventListener('click', () => { $('tripForm').hidden = true; });
+  $('tripForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const km = Number($('tKm').value.replace(/[.,\s]/g, ''));
+    if (!Number.isFinite(km)) { $('tripError').textContent = 'Số km chỉ gồm chữ số.'; return; }
+    if ($('tBack').value && $('tBack').value < $('tDay').value) { $('tripError').textContent = 'Ngày về phải sau ngày đi.'; return; }
+    busy($('tripForm'), 'tripError', async () => {
+      await store.saveTrip({ tenDoan: $('tGroup').value.trim(), ten: $('tName').value.trim(), km, ngay: $('tDay').value, ngayVe: $('tBack').value, gioiThieu: $('tText').value.trim(), doanLo: $('tCare').value.trim(), chuanBi: $('tNeed').value.trim(), cachDi: $('tHow').value.trim(), nhan: $('tOpen').checked });
+      $('tripForm').hidden = true;
+      said('Đã lưu. Người mở link sẽ thấy thông tin mới.');
+      window.scrollTo(0, 0);
+    });
+  });
+
+  function showPick(p, move) {
+    if (!pick || !p) return;
+    if (!pickPin) pickPin = L.circleMarker([p.lat, p.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#c2571a', fillOpacity: 1 }).addTo(pick);
+    pickPin.setLatLng([p.lat, p.lng]);
+    if (move) pick.setView([p.lat, p.lng], 12);
+  }
+  function openStop(i) {
+    editStop = i;
+    const s = data.route[i] || {};
+    closeCar();
+    $('tripForm').hidden = true;
+    $('stopForm').hidden = false;
+    $('sName').value = s.name || '';
+    $('sNote').value = s.note || '';
+    $('sGift').checked = !!s.qua;
+    $('sTime').value = s.gio || '';
+    $('sPos').value = s.name ? `${s.lat}, ${s.lng}` : '';
+    $('stopDelete').hidden = $('stopUp').hidden = $('stopDown').hidden = !s.name;
+    if (i === 0) $('stopUp').hidden = true;
+    if (i >= data.route.length - 1) $('stopDown').hidden = true;
+    $('stopError').textContent = '';
+    if (!pick) {
+      pick = makeMap('pickMap');
+      if (pick) pick.on('click', (e) => {
+        const p = { lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.wrap().lng.toFixed(5) };
+        $('sPos').value = `${p.lat}, ${p.lng}`;
+        showPick(p);
+      });
+    }
+    if (pick) {
+      pick.invalidateSize();
+      if (pickPin) { pickPin.remove(); pickPin = null; }
+      const last = data.route[data.route.length - 1];
+      if (s.name) showPick(s, true); else if (last) pick.setView([last.lat, last.lng], 9);
+    }
+    $('stopForm').scrollIntoView({ block: 'start' });
+  }
+  $('sPos').addEventListener('input', () => showPick(Doan.coords($('sPos').value), true));
+  $('addStop').addEventListener('click', () => openStop(data.route.length));
+  $('stopCancel').addEventListener('click', () => { $('stopForm').hidden = true; });
+  const saveRoute = (route, text) => busy($('stopForm'), 'stopError', async () => {
+    await store.saveTrip({ hanhTrinh: route });
+    $('stopForm').hidden = true;
+    said(text);
+    window.scrollTo(0, 0);
+  });
+  $('stopForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = Doan.coords($('sPos').value);
+    const name = $('sName').value.trim();
+    if (!name) { $('stopError').textContent = 'Hãy nhập tên điểm dừng.'; return; }
+    if (!p) { $('stopError').textContent = 'Hãy chạm vào bản đồ để chọn vị trí.'; return; }
+    const route = data.route.slice();
+    route[editStop] = { id: (route[editStop] || {}).id || 's' + Date.now().toString(36), name, note: $('sNote').value.trim(), gio: $('sTime').value.trim(), qua: $('sGift').checked, ...p };
+    saveRoute(route, `Đã lưu điểm ${name}.`);
+  });
+  const shift = (step) => () => {
+    const route = data.route.slice();
+    const [s] = route.splice(editStop, 1);
+    route.splice(editStop + step, 0, s);
+    saveRoute(route, `Đã chuyển ${s.name}.`);
+  };
+  $('stopUp').addEventListener('click', shift(-1));
+  $('stopDown').addEventListener('click', shift(1));
+  twice($('stopDelete'), 'Xoá điểm này', () => saveRoute(data.route.filter((_, i) => i !== editStop), 'Đã xoá điểm dừng.'));
+
+  // ---- Chia sẻ vị trí ----
+  let lock = null;
+  async function keepOn() {
+    try { lock = await navigator.wakeLock.request('screen'); } catch (e) { lock = null; }
+  }
+  function releaseLock() {
+    if (radio || sharer.active || !lock) return;   // còn bộ đàm hoặc GPS thì giữ màn hình sáng
+    lock.release().catch(() => {});
+    lock = null;
+  }
+  const sharer = ConvoyGps.createSharer({
+    geolocation: navigator.geolocation,
+    distanceKm: Doan.km,
+    onPosition(p) {
+      $('gpsNote').textContent = 'Đang chia sẻ. Hãy giữ app mở trên màn hình.';
+      store.sendSpot(myCar, p).catch((e) => { $('gpsNote').textContent = why(e); });
+    },
+    onError(e) {
+      if (e.code === 1) { stopGps(); $('gpsNote').textContent = 'Điện thoại chưa cho phép lấy vị trí. Hãy bật quyền vị trí cho trình duyệt.'; }
+      else $('gpsNote').textContent = 'Chưa bắt được GPS, app sẽ tự thử lại.';
+    }
+  });
+  function stopGps() {
+    sharer.stop();
+    releaseLock();
+    $('gps').textContent = 'Chia sẻ vị trí';
+    $('gps').classList.add('light');
+    $('gpsNote').textContent = '';
+  }
+  $('gps').addEventListener('click', () => {
+    if (sharer.active) return stopGps();
+    if (DEMO) { $('gpsNote').textContent = 'Bản xem thử không lấy vị trí thật.'; return; }
+    if (!navigator.geolocation) { $('gpsNote').textContent = 'Trình duyệt này không có GPS.'; return; }
+    $('gps').textContent = 'Dừng chia sẻ';
+    $('gps').classList.remove('light');
+    $('gpsNote').textContent = 'Đang tìm vị trí…';
+    sharer.start();
+    keepOn();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (sharer.active || radio)) keepOn(); });
+
+  // ---- Trang giới thiệu và đăng ký ----
+  let info = null;
+  const HOW = 'Bấm "Đăng ký đi cùng", điền tên, xe và số điện thoại\nAdmin liên hệ và cấp ID cho xe của bạn\nĐến ngày đi, bấm "Lên đường" và nhập số điện thoại để vào app của đoàn';
+  function dayText(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return '';
+    const d = new Date(+m[1], m[2] - 1, +m[3]);
+    return ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][d.getDay()] + `, ngày ${m[3]}/${m[2]}/${m[1]}`;
+  }
+  const seer = window.IntersectionObserver ? new IntersectionObserver((list) => list.forEach((x) => {
+    if (x.isIntersecting) { x.target.classList.add('in'); seer.unobserve(x.target); }
+  }), { rootMargin: '0px 0px -8% 0px' }) : null;
+  // Xe nhỏ chạy dọc lịch trình theo tay cuộn.
+  function moveCar() {
+    if ($('intro').hidden) return;
+    const r = $('way').getBoundingClientRect();
+    if (r.height) $('way').style.setProperty('--p', Math.max(0, Math.min(1, (innerHeight * .55 - r.top) / r.height)).toFixed(3));
+  }
+  addEventListener('scroll', moveCar, { passive: true });
+  addEventListener('resize', moveCar);
+  function renderIntro() {
+    const t = info || {};
+    const stops = t.diem || [];
+    const gifts = stops.filter((s) => s.qua).length;
+    $('iGroup').textContent = t.ten ? t.tenDoan || 'Đoàn Xe Thiện Nguyện' : '';
+    $('iName').textContent = t.ten || t.tenDoan || 'Đoàn Xe Thiện Nguyện';
+    $('iWhen').textContent = t.ngay ? 'Khởi hành ' + dayText(t.ngay) : '';
+    const back = dayText(t.ngayVe);
+    if (t.ngay && back) $('iWhen').textContent += `, về\u00a0${back.split(', ngày ')[1].slice(0, 5)}`;
+    const left = t.ngay ? Math.round((new Date(t.ngay + 'T00:00') - new Date(new Date().toDateString())) / 864e5) : -1;
+    $('iLeft').textContent = left > 0 ? `Còn ${left} ngày nữa lên đường` : left === 0 ? 'Hôm nay lên đường' : '';
+    $('iText').textContent = t.gioiThieu || (info ? '' : 'Admin sẽ sớm cập nhật thông tin chuyến đi.');
+    const facts = [[stops.length, 'điểm dừng'], [gifts, 'nơi tặng quà'], [t.km ? Number(t.km).toLocaleString('vi-VN') : 0, 'km']].filter((x) => x[0]);
+    $('iFacts').hidden = !facts.length;
+    $('iFacts').replaceChildren(...facts.map(([n, label]) => { const d = el('div'); d.append(el('strong', String(n)), el('span', label)); return d; }));
+    $('iWay').hidden = !stops.length;
+    $('iRoute').replaceChildren(...stops.map((s) => {
+      const li = el('li', '', 'reveal' + (s.qua ? ' give' : ''));
+      const box = el('div');
+      const b = el('b', s.name);
+      if (s.qua) b.append(el('span', 'Tặng quà', 'gift'));
+      if (s.gio) box.append(el('time', s.gio));
+      box.append(b);
+      if (s.note) box.append(el('p', s.note));
+      li.append(box);
+      return li;
+    }));
+    const ticks = (id, text) => {
+      const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      $(id).hidden = !lines.length;
+      $(id + 'List').replaceChildren(...lines.map((x) => { const li = el('li', '', 'reveal'); li.append(icon('check'), el('span', x)); return li; }));
+    };
+    ticks('iCare', t.doanLo);
+    ticks('iNeed', t.chuanBi);
+    ticks('iHow', t.nhan ? (t.cachDi === undefined ? HOW : t.cachDi) : '');
+    document.querySelectorAll('#intro .reveal').forEach((x) => (seer ? seer.observe(x) : x.classList.add('in')));
+    moveCar();
+    const sent = mem.get(K + 'dangky');
+    $('iSent').hidden = !sent;
+    $('iSentText').textContent = sent ? `Số ${sent}. Khi admin cấp ID, bạn bấm "Lên đường" và nhập số này.` : '';
+    $('toSignup').hidden = !t.nhan || !!stopWatch;
+    $('toLogin').textContent = stopWatch ? 'Về trang quản lý' : 'Lên đường';
+    $('toSignup').textContent = sent ? 'Đăng ký xe khác' : 'Đăng ký đi cùng';
+    $('iClosed').hidden = !info || !!t.nhan;
+  }
+  function showIntro() { screen('intro'); renderIntro(); }
+  document.querySelectorAll('[data-intro]').forEach((b) => b.addEventListener('click', showIntro));
+  $('toLogin').addEventListener('click', () => { if (stopWatch) { screen('app'); render(); return; } const s = mem.get(K + 'dangky'); if (s) $('phone').value = s; $('loginError').textContent = ''; screen('login'); });
+  $('toSignup').addEventListener('click', () => { $('signupError').textContent = ''; screen('signup'); });
+  $('signupForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fail = (t) => { $('signupError').textContent = t; };
+    const ten = $('uName').value.trim(), xe = $('uCar').value.trim(), so = Doan.phone($('uPhone').value);
+    if (!ten) return fail('Hãy nhập họ tên.');
+    if (!xe) return fail('Hãy nhập xe của bạn.');
+    if (!Doan.validPhone(so)) return fail('Số điện thoại cần đủ 10 số.');
+    busy($('signupForm'), 'signupError', async () => {
+      if (!await openStore().signup(so, ten, xe)) return fail('Số này đã có người gửi đăng ký. Bạn hãy liên hệ admin.');
+      mem.set(K + 'dangky', so);
+      $('signupForm').reset();
+      showIntro();
+      $('iSent').scrollIntoView({ block: 'center' });
+    });
+  });
+
+  // ---- Vào, ra ----
+  function begin(carId) {
+    myCar = carId;
+    fitted = false;
+    if (stopWatch) stopWatch();
+    data = { trip: {}, route: [], cars: [], spots: {}, steps: {}, phones: {}, msgs: [] };
+    screen('app');
+    $('app').classList.toggle('one', carId !== null);
+    drawn = '';
+    if (carId === null) { $('tab-report').before($('tab-map')); $('tab-cars').before($('tab-chat')); }
+    else $('mineBox').after($('tab-chat'), $('tab-map'));
+    $('assign').hidden = $('stopForm').hidden = $('tripForm').hidden = true;
+    $('trail').open = false;
+    go('home');
+    let kicked = false;
+    stopWatch = store.watch((d) => { data = d; render(); tune(); drawTalk(); }, (e) => {
+      console.error(e);
+      if (e.code !== 'permission-denied' || kicked) return;
+      kicked = true;
+      leave();
+      screen('login');
+      $('loginError').textContent = 'Số này không còn quyền vào. Hãy báo admin.';
+    }, carId === null);
+    render();
+  }
+  function leave() {
+    stopTalk();
+    closeNote();
+    stopTape();
+    if (radio) setRadio(false);
+    stopGps();
+    if (stopWatch) { stopWatch(); stopWatch = null; }
+    mem.set(K + 'xe', null);
+    mem.set(K + 'truongdoan', null);
+    myCar = null;
+    showIntro();
+  }
+
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = Doan.phone($('phone').value);
+    if (!Doan.validPhone(n)) { $('loginError').textContent = 'Số điện thoại cần đủ 10 số.'; return; }
+    busy($('loginForm'), 'loginError', async () => {
+      const id = await openStore().login(n);
+      if (id === 'admin') {
+        if (await store.leaderReady()) enterAdmin();
+        else { $('codeError').textContent = ''; screen('code'); $('codeInput').focus(); }
+        return;
       }
-      return code;
-    }
+      if (!id) { $('loginError').textContent = 'Số này chưa được cấp ID. Bạn hãy đăng ký hoặc hỏi admin.'; return; }
+      mem.set(K + 'xe', id);
+      mem.set(K + 'dangky', null);
+      begin(id);
+    });
+  });
+  function enterAdmin() { mem.set(K + 'truongdoan', '1'); mem.set(K + 'xe', null); begin(null); }
+  $('codeBack').addEventListener('click', () => screen('login'));
+  $('codeForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = $('codeInput').value.trim();
+    if (!code) { $('codeError').textContent = 'Hãy nhập mã admin.'; return; }
+    busy($('codeForm'), 'codeError', async () => {
+      if (!await openStore().leaderLogin(code)) { $('codeError').textContent = 'Mã không đúng.'; return; }
+      $('codeInput').value = '';
+      enterAdmin();
+    });
+  });
+  $('logout').addEventListener('click', leave);
+  $('fit').addEventListener('click', fit);
+  setInterval(() => { render(); }, 60000);
 
-    function redrawMedia() {
-      renderHeaderStats();
-      if (state.activeTab === 'media') renderMediaTab();
-    }
-
-    function showQueued(item) {
-      if (state.mediaItems.some(m => m.id === item.id)) return;
-      state.mediaItems.unshift({
-        id: item.id, stopId: item.stopId, stopName: item.stopName, vehicleCode: item.vehicleCode,
-        uploader: item.uploader, time: item.time, label: ConvoySync.clean(item.name).slice(0, 26),
-        color: 'from-teal-600 to-cyan-700', icon: 'image', syncStatus: 'queued', dataUrl: URL.createObjectURL(item.blob)
-      });
-    }
-
-    async function queueForDrive(files) {
-      const v = getVehicle(currentVehicleId());
-      const stop = ROUTE_STOPS.find(s => s.id === state.mediaFilter) || ROUTE_STOPS[2];
-      let added = 0;
-      try {
-        for (const file of files) {
-          if (!file.type.startsWith('image/') || file.size > ConvoyDrive.MAX_BYTES) continue;
-          const item = {
-            id: 'm' + Date.now() + Math.random().toString(16).slice(2, 6), stopId: stop.id, stopName: stop.name.split(' (')[0],
-            vehicleCode: v.code, uploader: v.leader, time: formatNow(), name: file.name, blob: file
-          };
-          await driveQueue.add(item);
-          showQueued(item);
-          added++;
-        }
-      } catch (err) {
-        showToast('Máy không đủ chỗ để giữ ảnh chờ gửi');
-      }
-      redrawMedia();
-      if (added < files.length) showToast(`Bỏ qua ${files.length - added} tệp (chỉ nhận ảnh dưới 25 MB)`);
-      else showToast(canUpload() ? `Đang gửi ${added} ảnh lên Drive` : `Mất sóng, đã giữ ${added} ảnh để gửi sau`);
-      driveQueue.flush();
-    }
-
-    async function initDrive() {
-      const url = window.DRIVE_CONFIG?.uploadUrl;
-      if (!url || !window.indexedDB) return;
-      const store = ConvoyDrive.idbStore(indexedDB);
-      // Khi dùng Drive thật thì bỏ ảnh mẫu.
-      state.mediaItems.length = 0;
-      driveQueue = ConvoyDrive.createQueue({
-        store,
-        send: (item) => {
-          const code = uploadCode();
-          return code ? ConvoyDrive.upload(url, code, item) : Promise.resolve({ ok: false, error: 'code' });
-        },
-        isOnline: canUpload,
-        onSent(item) {
-          const m = state.mediaItems.find(x => x.id === item.id);
-          if (m) m.syncStatus = 'synced';
-          redrawMedia();
-        },
-        onError(error) {
-          if (error === 'code') localStorage.removeItem('uploadCode');
-          showToast({ code: 'Sai mã chuyến, bấm Đồng bộ để nhập lại', size: 'Có ảnh quá lớn', network: 'Chưa gửi được ảnh, sẽ thử lại' }[error] || 'Drive báo lỗi, ảnh vẫn được giữ lại');
-        }
-      });
-      (await store.all()).forEach(showQueued);
-      redrawMedia();
-      window.addEventListener('online', () => driveQueue.flush());
-      $('networkToggleBtn').addEventListener('click', () => { if (canUpload()) driveQueue.flush(); });
-      setInterval(() => driveQueue.flush(), 60000);
-      driveQueue.flush();
-    }
-
-    // Boot
-    initDrive();
-    ConvoyProfile.load(localStorage, state.vehicles);
-    renderActorSwitcher();
-    renderHeaderStats();
-    initEvents();
-    initMap();
-    renderMapTab();
-    sync = ConvoySync.boot({ state, onChange: refreshShared, toast: showToast });
-    // Sau mỗi thao tác, đẩy phần dữ liệu vừa đổi lên.
-    ['click', 'change'].forEach(type => document.addEventListener(type, () => setTimeout(() => sync.flush(), 0)));
-  </script>
-  <script>
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-  </script>
+  if (DEMO) { $('demoNote').hidden = $('demoIntro').hidden = false; $('mapNote').hidden = location.protocol === 'file:'; $('phone').value = '0909100001'; $('codeInput').value = 'xem-thu'; }
+  const saved = mem.get(K + 'xe');
+  const leader = mem.get(K + 'truongdoan');
+  try {
+    openStore().watchPublic((x) => { info = x; renderIntro(); }, (e) => console.error(e));
+    if (DEMO || !(saved || leader)) showIntro();
+    else leader ? begin(null) : begin(saved);
+  } catch (e) {
+    screen('login');
+    $('loginError').textContent = 'Chưa tải xong app. Hãy kiểm tra mạng rồi mở lại.';
+  }
+}
+</script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
 </body>
 </html>

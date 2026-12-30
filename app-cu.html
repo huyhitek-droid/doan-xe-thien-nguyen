@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Đoàn Xe Thiện Nguyện — 10 Xe · 40 Người</title>
+  <meta name="theme-color" content="#115e59" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Đoàn Xe TN" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #f8fafc;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+    }
+    @media (max-width: 540px) {
+      .app-shell { max-width: 100%; box-shadow: none; }
+    }
+    .leaflet-container {
+      font-family: 'Inter', sans-serif !important;
+      z-index: 1;
+      border-radius: 16px;
+    }
+    .vehicle-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 11px;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s ease;
+    }
+    .vehicle-pin.pulse-alert {
+      animation: pinPulse 1.2s infinite;
+    }
+    @keyframes pinPulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+      70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    .ptt-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .ptt-btn.recording {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 14px rgba(15, 118, 110, 0.18), 0 0 0 28px rgba(15, 118, 110, 0.08);
+    }
+    .wave-bar {
+      width: 4px;
+      border-radius: 999px;
+      background: #0f766e;
+      animation: wave 0.9s ease-in-out infinite;
+    }
+    @keyframes wave {
+      0%, 100% { height: 8px; }
+      50% { height: 28px; }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-teal-800 text-white px-4 pt-3 pb-3 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-teal-600/80">
+              <i data-lucide="compass" class="w-4 h-4"></i>
+            </span>
+            <h1 class="text-sm font-bold tracking-tight truncate">Hành Trình Yêu Thương · Lâm Đồng</h1>
+          </div>
+          <p class="text-[11px] text-teal-100 mt-0.5 truncate" id="headerSubtitle">10 xe · 39/40 người · 180 thùng quà</p>
+        </div>
+
+        <button id="networkToggleBtn" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 active:scale-95 transition">
+          <span id="networkDot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+          <span id="networkLabel">Trực tuyến</span>
+        </button>
+      </div>
+
+      <!-- Role / Vehicle Switcher -->
+      <div class="mt-2.5 flex items-center gap-2">
+        <div class="relative flex-1">
+          <select id="activeActorSelect" class="w-full appearance-none bg-teal-900/60 border border-teal-600/60 text-white text-xs font-medium rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-amber-300">
+          </select>
+          <i data-lucide="chevron-down" class="w-4 h-4 text-teal-200 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"></i>
+        </div>
+        <button id="roleModeBtn" class="shrink-0 px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-semibold border border-white/20 transition" title="Chuyển nhanh quyền Trưởng xe / Thành viên">
+          Trưởng xe
+        </button>
+      </div>
+
+      <!-- Pinned Broadcast Banner -->
+      <div id="broadcastBar" class="mt-2.5 bg-amber-400 text-slate-900 rounded-xl px-3 py-2 flex items-start gap-2 shadow-sm">
+        <i data-lucide="megaphone" class="w-4 h-4 shrink-0 mt-0.5 text-amber-900"></i>
+        <p id="broadcastText" class="text-[11px] leading-snug font-semibold flex-1"></p>
+        <button id="editBroadcastBtn" class="hidden shrink-0 text-[10px] font-bold underline text-amber-950">Sửa</button>
+      </div>
+    </header>
+
+    <!-- Active SOS Alert Banner (hidden when none) -->
+    <div id="sosActiveBanner" class="hidden bg-red-600 text-white px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 animate-bounce"></i>
+        <span id="sosActiveText" class="font-semibold truncate"></span>
+      </div>
+      <button id="resolveSosBtn" class="shrink-0 bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg font-bold text-[11px]">Đã hỗ trợ</button>
+    </div>
+
+    <!-- Main Scroll Area -->
+    <main class="flex-1 overflow-y-auto pb-24 px-3.5 pt-3.5 space-y-3.5">
+      <!-- TAB 1: MAP -->
+      <section id="tab-map" class="tab-panel space-y-3">
+        <!-- Gap Alert Card -->
+        <div id="gapAlertCard" class="rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm"></div>
+        <button id="gpsShareBtn" class="w-full py-2.5 rounded-2xl text-xs font-extrabold bg-teal-700 text-white active:scale-95">Chia sẻ GPS xe tôi</button>
+
+        <!-- Leaflet Map Container -->
+        <div class="relative bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div id="convoyMap" class="w-full h-80 rounded-xl"></div>
+          <div class="absolute top-3.5 right-3.5 z-[400] flex flex-col gap-2">
+            <button id="simMoveBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/95 text-slate-800 border border-slate-200 shadow-md active:scale-95">
+              <i data-lucide="play" class="w-3.5 h-3.5 text-teal-700"></i>
+              <span id="simMoveLabel">Mô phỏng chạy</span>
+            </button>
+            <button id="fitRouteBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/95 text-slate-700 border border-slate-200 shadow-md active:scale-95">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+              <span>Toàn tuyến</span>
+            </button>
+          </div>
+          <button id="sosOpenBtn" class="absolute bottom-4 right-4 z-[400] inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-lg active:scale-95">
+            <i data-lucide="siren" class="w-4 h-4"></i>
+            <span>SOS</span>
+          </button>
+        </div>
+
+        <!-- Route Stops Strip -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wide">Lộ trình điểm dừng</h2>
+            <span class="text-[11px] text-slate-500 font-medium">TP.HCM → Di Linh</span>
+          </div>
+          <div id="routeStopsList" class="space-y-2"></div>
+        </div>
+
+        <!-- Selected Vehicle Mini Card -->
+        <div id="selectedVehicleCard" class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm"></div>
+      </section>
+
+      <!-- TAB 2: TASKS & SWAP -->
+      <section id="tab-tasks" class="tab-panel hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="inline-flex bg-slate-200/80 p-1 rounded-xl">
+            <button id="subTabMyTasks" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-800 shadow-sm">Xe của tôi</button>
+            <button id="subTabAllTasks" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Toàn đoàn</button>
+          </div>
+          <button id="openSwapModalBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm active:scale-95">
+            <i data-lucide="repeat-2" class="w-3.5 h-3.5"></i>
+            <span>Đổi nhiệm vụ / San quà</span>
+          </button>
+        </div>
+
+        <!-- Pending Swaps Banner -->
+        <div id="pendingSwapsContainer" class="space-y-2"></div>
+
+        <!-- My Vehicle Tasks View -->
+        <div id="myTasksView" class="space-y-3"></div>
+
+        <!-- All Vehicles Tasks View -->
+        <div id="allTasksView" class="hidden space-y-2.5"></div>
+
+        <!-- Handover Log -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Nhật ký bàn giao gần đây</h3>
+          <div id="swapLogList" class="space-y-1.5 text-xs text-slate-600"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PTT WALKIE-TALKIE -->
+      <section id="tab-ptt" class="tab-panel hidden space-y-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl flex-1">
+              <button id="pttChanDrivers" class="flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm">Tài xế (10 xe)</button>
+              <button id="pttChanAll" class="flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600">Cả đoàn (~40)</button>
+            </div>
+            <button id="wakeLockBtn" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-700 bg-slate-50">
+              <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i>
+              <span id="wakeLockLabel">Giữ sáng</span>
+            </button>
+          </div>
+
+          <div id="pttRoleNotice" class="text-[11px] px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-100 font-medium"></div>
+
+          <!-- Big Hold-To-Talk Control -->
+          <div class="flex flex-col items-center py-4">
+            <div id="pttWaveContainer" class="h-8 flex items-center gap-1.5 mb-3 opacity-0 transition-opacity">
+              <span class="wave-bar" style="animation-delay:0.0s"></span>
+              <span class="wave-bar" style="animation-delay:0.15s"></span>
+              <span class="wave-bar" style="animation-delay:0.3s"></span>
+              <span class="wave-bar" style="animation-delay:0.1s"></span>
+              <span class="wave-bar" style="animation-delay:0.25s"></span>
+              <span class="wave-bar" style="animation-delay:0.05s"></span>
+              <span class="wave-bar" style="animation-delay:0.2s"></span>
+            </div>
+
+            <button id="pttHoldBtn" class="ptt-btn w-36 h-36 rounded-full bg-teal-700 hover:bg-teal-800 text-white flex flex-col items-center justify-center shadow-xl border-4 border-teal-100">
+              <i data-lucide="mic" class="w-10 h-10 mb-1"></i>
+              <span id="pttBtnText" class="text-xs font-extrabold tracking-wide uppercase">Giữ để nói</span>
+              <span id="pttTimer" class="text-[11px] text-teal-100 font-mono mt-0.5">Tối đa 20s</span>
+            </button>
+
+            <p id="pttStatusLine" class="mt-3 text-[11px] font-medium text-slate-500 text-center">Sẵn sàng · Chống nói đè đang bật (1 người/lượt)</p>
+          </div>
+        </div>
+
+        <!-- Recent Clips -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Tin thoại gần nhất</h3>
+            <span class="text-[10px] text-slate-400">Tự dọn sau 48h</span>
+          </div>
+          <div id="pttClipsList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SHARED MEDIA / GALLERY -->
+      <section id="tab-media" class="tab-panel hidden space-y-3">
+        <!-- Storage & Upload Header -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Kho ảnh chung Google Drive</h2>
+              <p id="mediaStatsText" class="text-[11px] text-slate-500"></p>
+            </div>
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm active:scale-95">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              <span>Tải ảnh lên</span>
+              <input id="mediaFileInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+          </div>
+
+          <div id="offlineQueueBar" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900">
+            <span id="offlineQueueText" class="font-semibold"></span>
+            <button id="syncQueueNowBtn" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold text-[10px]">Đồng bộ</button>
+          </div>
+
+          <!-- Filter chips -->
+          <div id="mediaFilterChips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+          <!-- Batch bar -->
+          <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+            <button id="toggleSelectModeBtn" class="text-xs font-semibold text-teal-700 hover:underline">Chọn nhiều ảnh</button>
+            <div class="flex items-center gap-2">
+              <button id="downloadSelectedBtn" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-700 text-white text-[11px] font-bold">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span id="downloadSelectedLabel">Tải về (0)</span>
+              </button>
+              <button id="openDriveFolderBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">
+                <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                <span>Mở Drive gốc</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Photo Grid -->
+        <div id="mediaGrid" class="grid grid-cols-2 gap-2.5"></div>
+      </section>
+
+      <!-- TAB 5: CONVOY LIST & ROLL-CALL -->
+      <section id="tab-convoy" class="tab-panel hidden space-y-3">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">
+            <div class="text-lg font-extrabold text-teal-800" id="statVehicles">10</div>
+            <div class="text-[11px] text-slate-500 font-medium">Xe tham gia</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">
+            <div class="text-lg font-extrabold text-emerald-700" id="statPax">39/40</div>
+            <div class="text-[11px] text-slate-500 font-medium">Điểm danh</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">
+            <div class="text-lg font-extrabold text-amber-600" id="statGifts">180</div>
+            <div class="text-[11px] text-slate-500 font-medium">Thùng quà</div>
+          </div>
+        </div>
+
+        <div id="convoyList" class="space-y-2.5"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5 flex items-center justify-around shadow-[0_-6px_20px_rgba(15,23,42,0.06)]">
+      <button data-tab="map" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-teal-700 bg-teal-50">
+        <i data-lucide="map-pinned" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold">Bản đồ</span>
+      </button>
+      <button data-tab="tasks" class="nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
+        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Nhiệm vụ</span>
+        <span id="navSwapBadge" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="ptt" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
+        <i data-lucide="radio" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Bộ đàm</span>
+      </button>
+      <button data-tab="media" class="nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
+        <i data-lucide="images" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Kho ảnh</span>
+        <span id="navQueueBadge" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="convoy" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Đoàn</span>
+      </button>
+    </nav>
+
+    <!-- MODAL: Task Swap / Gift Transfer -->
+    <div id="swapModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Đổi nhiệm vụ / San thùng quà</h3>
+          <button id="closeSwapModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="swapTypeTaskBtn" class="py-2 rounded-xl text-xs font-bold bg-teal-700 text-white">Chuyển nhiệm vụ</button>
+          <button id="swapTypeGiftBtn" class="py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">San thùng quà</button>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="font-semibold text-slate-700 block mb-1">Xe chuyển đi</label>
+            <select id="swapFromSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+
+          <div id="swapTaskWrap">
+            <label class="font-semibold text-slate-700 block mb-1">Chọn nhiệm vụ cần chuyển</label>
+            <select id="swapTaskSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+
+          <div id="swapGiftWrap" class="hidden">
+            <label class="font-semibold text-slate-700 block mb-1">Số thùng quà san sang xe khác</label>
+            <input id="swapGiftInput" type="number" min="1" value="5" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            <p id="swapGiftHint" class="text-[11px] text-slate-500 mt-1"></p>
+          </div>
+
+          <div>
+            <label class="font-semibold text-slate-700 block mb-1">Xe nhận bàn giao</label>
+            <select id="swapToSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+
+          <div>
+            <label class="font-semibold text-slate-700 block mb-1">Lý do ngắn gọn</label>
+            <input id="swapReasonInput" type="text" placeholder="VD: Xe đầy cốp / dừng kiểm tra lốp..." class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+        </div>
+
+        <button id="submitSwapBtn" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">Gửi yêu cầu xác nhận 2 chiều</button>
+      </div>
+    </div>
+
+    <!-- MODAL: SOS -->
+    <div id="sosModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-red-600">
+            <i data-lucide="siren" class="w-5 h-5"></i>
+            <h3 class="text-sm font-extrabold">Phát tín hiệu SOS khẩn cấp</h3>
+          </div>
+          <button id="closeSosModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="font-semibold text-slate-700 block mb-1">Xe gặp sự cố</label>
+            <select id="sosVehicleSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="font-semibold text-slate-700 block mb-1">Tình huống</label>
+            <select id="sosTypeSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option value="Hỏng xe / xịt lốp">Hỏng xe / xịt lốp</option>
+              <option value="Hết xăng / cảnh báo máy">Hết xăng / cảnh báo máy</option>
+              <option value="Cần hỗ trợ y tế">Cần hỗ trợ y tế</option>
+              <option value="Lạc đoàn / rẽ nhầm">Lạc đoàn / rẽ nhầm</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-semibold text-slate-700 block mb-1">Ghi chú vị trí / tình trạng</label>
+            <input id="sosNoteInput" type="text" placeholder="VD: Dừng bên phải cách chân đèo 500m" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+        </div>
+
+        <button id="submitSosBtn" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-sm">Báo khẩn toàn đoàn & Ghim tọa độ</button>
+      </div>
+    </div>
+
+    <!-- MODAL: Broadcast Edit (BTC) -->
+    <div id="broadcastModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md rounded-3xl p-4 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Cập nhật thông báo ghim (BTC)</h3>
+          <button id="closeBroadcastModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <textarea id="broadcastInput" rows="3" class="w-full rounded-xl border border-slate-300 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+        <button id="saveBroadcastBtn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-extrabold">Ghim lên đầu toàn đoàn</button>
+      </div>
+    </div>
+
+    <div id="vehicleModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl p-4 space-y-2 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Sửa thông tin xe</h3>
+          <button id="closeVehicleModalBtn" class="p-1.5 rounded-lg bg-slate-100 text-slate-600">✕</button>
+        </div>
+        <label class="block text-[11px] font-bold text-slate-600">Tên xe
+          <input id="edit_name" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Biển số
+          <input id="edit_plate" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Trưởng xe
+          <input id="edit_leader" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Số điện thoại
+          <input id="edit_phone" type="tel" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Thành viên (cách nhau bằng dấu phẩy)
+          <input id="edit_members" type="text" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <label class="block text-[11px] font-bold text-slate-600">Số chỗ (1–7)
+          <input id="edit_maxPax" type="number" class="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-normal">
+        </label>
+        <button id="saveVehicleBtn" class="w-full py-2.5 rounded-xl bg-teal-700 text-white text-xs font-extrabold">Lưu</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[1000] max-w-[90vw] px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-xl"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script src="./sync.js"></script>
+  <script src="./gps.js"></script>
+  <script src="./profile.js"></script>
+  <script src="./drive-config.js"></script>
+  <script src="./drive.js"></script>
+  <script>
+    // ---------- Grounded route stops (TP.HCM -> Dầu Giây -> Định Quán -> Bảo Lộc -> Di Linh) ----------
+    const ROUTE_STOPS = [
+      { id: 's0', name: 'TP.HCM (Điểm tập kết)', note: 'Tập trung 05:30 · Cà phê & kiểm hàng', lat: 10.8230, lng: 106.6297, status: 'done' },
+      { id: 's1', name: 'Dầu Giây (Trạm nghỉ & ăn sáng)', note: 'Dừng 30 phút · Điểm danh 10 xe', lat: 10.9428, lng: 107.1403, status: 'done' },
+      { id: 's2', name: 'Định Quán (Đổ xăng trước đèo)', note: 'Chặng hiện tại · Gom đội hình', lat: 11.1972, lng: 107.3519, status: 'current' },
+      { id: 's3', name: 'Bảo Lộc (Điểm phát quà 1)', note: 'Phát 100 phần quà · Trường tiểu học', lat: 11.5480, lng: 107.8077, status: 'upcoming' },
+      { id: 's4', name: 'Di Linh (Điểm phát quà 2)', note: 'Phát 80 phần quà · Nhà văn hóa', lat: 11.5815, lng: 108.0764, status: 'upcoming' }
+    ];
+
+    const ROLE_META = {
+      'Dẫn đường': { color: '#0f766e', badge: 'bg-teal-100 text-teal-800' },
+      'Chở quà':   { color: '#d97706', badge: 'bg-amber-100 text-amber-800' },
+      'Hậu cần':   { color: '#2563eb', badge: 'bg-blue-100 text-blue-800' },
+      'Y tế':      { color: '#e11d48', badge: 'bg-rose-100 text-rose-800' },
+      'Media':     { color: '#7c3aed', badge: 'bg-violet-100 text-violet-800' },
+      'Chốt đoàn': { color: '#334155', badge: 'bg-slate-200 text-slate-800' }
+    };
+
+    const STATUS_META = {
+      ready: { label: 'Sẵn sàng', cls: 'bg-slate-100 text-slate-700' },
+      moving: { label: 'Đang chạy', cls: 'bg-emerald-100 text-emerald-800' },
+      arrived: { label: 'Đã tới điểm', cls: 'bg-blue-100 text-blue-800' },
+      issue: { label: 'Sự cố', cls: 'bg-red-100 text-red-700' }
+    };
+
+    // Initial state: 10 vehicles (~4 people/vehicle = 40 people)
+    const state = {
+      activeTab: 'map',
+      subTaskTab: 'my',
+      actor: 'btc', // 'btc' or vehicle id 'v01'..'v10'
+      roleMode: 'driver', // 'driver' or 'member' (only matters when actor !== 'btc')
+      online: true,
+      simMoving: false,
+      broadcastText: 'Đoàn đang gom đội hình tại Định Quán. Nghỉ 15 phút kiểm tra lốp & xăng trước khi lên đèo Bảo Lộc!',
+      selectedVehicleId: 'v01',
+      sosAlert: null,
+      vehicles: [
+        { id: 'v01', code: 'X01', name: 'Xe 01 · Bán tải Triton', plate: '51C-812.01', role: 'Dẫn đường', leader: 'Anh Minh Quân', phone: '0909100001', members: ['Minh Quân', 'Thu Hà', 'Đức Anh', 'Hải Nam'], maxPax: 4, checkedInPax: 4, giftBoxes: 10, lat: 11.2015, lng: 107.3585, status: 'moving' },
+        { id: 'v02', code: 'X02', name: 'Xe 02 · Ford Everest', plate: '51K-421.02', role: 'Hậu cần', leader: 'Chị Lan Anh', phone: '0909100002', members: ['Lan Anh', 'Bảo Ngọc', 'Trung Kiên', 'Hoài Phương'], maxPax: 4, checkedInPax: 4, giftBoxes: 12, lat: 11.1985, lng: 107.3540, status: 'moving' },
+        { id: 'v03', code: 'X03', name: 'Xe 03 · Hilux', plate: '51D-335.03', role: 'Chở quà', leader: 'Anh Hoàng Sơn', phone: '0909100003', members: ['Hoàng Sơn', 'Quốc Bảo', 'Ngọc Diệp', 'Minh Trí'], maxPax: 4, checkedInPax: 4, giftBoxes: 30, lat: 11.1960, lng: 107.3502, status: 'moving' },
+        { id: 'v04', code: 'X04', name: 'Xe 04 · Ranger Wildtrak', plate: '51D-609.04', role: 'Chở quà', leader: 'Anh Tuấn Kiệt', phone: '0909100004', members: ['Tuấn Kiệt', 'Phương Vy', 'Khánh Duy', 'Thanh Tú'], maxPax: 4, checkedInPax: 4, giftBoxes: 30, lat: 11.1932, lng: 107.3465, status: 'moving' },
+        { id: 'v05', code: 'X05', name: 'Xe 05 · Fortuner', plate: '51H-774.05', role: 'Chở quà', leader: 'Chị Mỹ Linh', phone: '0909100005', members: ['Mỹ Linh', 'Văn Hùng', 'Thùy Dương', 'Gia Huy'], maxPax: 4, checkedInPax: 4, giftBoxes: 24, lat: 11.1905, lng: 107.3430, status: 'moving' },
+        { id: 'v06', code: 'X06', name: 'Xe 06 · Pajero Sport', plate: '51G-912.06', role: 'Y tế', leader: 'BS. Thanh Tâm', phone: '0909100006', members: ['Thanh Tâm', 'Ngọc Hân', 'Hoàng Long', 'Yến Nhi'], maxPax: 4, checkedInPax: 4, giftBoxes: 10, lat: 11.1870, lng: 107.3398, status: 'moving' },
+        { id: 'v07', code: 'X07', name: 'Xe 07 · Navara', plate: '51C-208.07', role: 'Chở quà', leader: 'Anh Quốc Việt', phone: '0909100007', members: ['Quốc Việt', 'Ánh Tuyết', 'Công Minh', 'Mai Anh'], maxPax: 4, checkedInPax: 4, giftBoxes: 28, lat: 11.1835, lng: 107.3368, status: 'moving' },
+        { id: 'v08', code: 'X08', name: 'Xe 08 · Carnival', plate: '51K-515.08', role: 'Media', leader: 'Anh Nhật Hào', phone: '0909100008', members: ['Nhật Hào', 'Khả Như', 'Đình Phong', 'Tường Vy'], maxPax: 4, checkedInPax: 3, giftBoxes: 8, lat: 11.1800, lng: 107.3340, status: 'moving' },
+        { id: 'v09', code: 'X09', name: 'Xe 09 · BT-50', plate: '51D-882.09', role: 'Chở quà', leader: 'Anh Trọng Nghĩa', phone: '0909100009', members: ['Trọng Nghĩa', 'Bích Trâm', 'Hữu Phát', 'Kim Ngân'], maxPax: 4, checkedInPax: 4, giftBoxes: 20, lat: 11.1745, lng: 107.3292, status: 'moving' },
+        { id: 'v10', code: 'X10', name: 'Xe 10 · D-Max', plate: '51C-990.10', role: 'Chốt đoàn', leader: 'Anh Hải Đăng', phone: '0909100010', members: ['Hải Đăng', 'Xuân Mai', 'Thành Đạt', 'Minh Châu'], maxPax: 4, checkedInPax: 4, giftBoxes: 8, lat: 11.1695, lng: 107.3245, status: 'moving' }
+      ],
+      tasks: [
+        { id: 't1', vehicleId: 'v01', title: 'Chốt tốc độ dẫn đoàn & cảnh báo khúc cua đèo Bảo Lộc', done: false },
+        { id: 't2', vehicleId: 'v01', title: 'Báo trước 10 phút khi gần tới trạm nghỉ Định Quán', done: true },
+        { id: 't3', vehicleId: 'v02', title: 'Phát nước suối & bánh mì sáng cho 40 thành viên', done: true },
+        { id: 't4', vehicleId: 'v02', title: 'Tổng hợp hóa đơn xăng & ăn uống chặng 1', done: false },
+        { id: 't5', vehicleId: 'v03', title: 'Bàn giao 30 thùng gạo & mì tại Bảo Lộc', done: false },
+        { id: 't6', vehicleId: 'v04', title: 'Phân phát 30 phần tập vở & cặp sách học sinh', done: false },
+        { id: 't7', vehicleId: 'v05', title: 'Giữ bạt che mưa cho các thùng sữa & chăn ấm', done: true },
+        { id: 't8', vehicleId: 'v06', title: 'Kiểm tra túi thuốc say xe, băng gạc & máy đo huyết áp', done: true },
+        { id: 't9', vehicleId: 'v07', title: 'Chuẩn bị 28 thùng quà cho điểm Di Linh', done: false },
+        { id: 't10', vehicleId: 'v08', title: 'Quay flycam đội hình qua đèo & chụp ảnh tập thể', done: false },
+        { id: 't11', vehicleId: 'v09', title: 'Kiểm đếm dây chằng thùng hàng trước khi leo đèo', done: false },
+        { id: 't12', vehicleId: 'v10', title: 'Chốt sau cùng, mang bộ kích bình & bơm lốp dự phòng', done: true }
+      ],
+      taskSwaps: [
+        {
+          id: 'sw1',
+          type: 'gift',
+          fromVehicleId: 'v03',
+          toVehicleId: 'v08',
+          taskId: null,
+          giftCount: 5,
+          reason: 'Thùng xe 03 hơi đầy, xin san bớt 5 thùng nhẹ sang Xe 08',
+          status: 'pending',
+          time: '06:52'
+        }
+      ],
+      swapLog: [
+        { time: '05:45', text: 'Xe 01 → Xe 02 bàn giao danh sách phát quà điểm Bảo Lộc (đã xác nhận)' }
+      ],
+      pttChannel: 'drivers',
+      pttClips: [
+        { id: 'c1', channel: 'drivers', vehicleCode: 'X01', sender: 'Anh Minh Quân', duration: 6, time: '06:55', note: 'Chuẩn bị vào trạm đổ xăng Định Quán bên phải nhé anh em.', audioUrl: null },
+        { id: 'c2', channel: 'drivers', vehicleCode: 'X10', sender: 'Anh Hải Đăng', duration: 5, time: '06:56', note: 'Xe 10 đã thấy bảng chỉ dẫn, đang cách đoàn khoảng 2km.', audioUrl: null },
+        { id: 'c3', channel: 'all', vehicleCode: 'X02', sender: 'Chị Lan Anh', duration: 7, time: '06:40', note: 'Mọi người nghỉ ăn sáng 20 phút, đúng 7h quay lại xe nha!', audioUrl: null }
+      ],
+      mediaFilter: 'all',
+      selectMode: false,
+      selectedMediaIds: [],
+      mediaItems: [
+        { id: 'm1', stopId: 's0', stopName: 'TP.HCM', vehicleCode: 'X08', uploader: 'Nhật Hào', time: '05:38', label: 'Tập kết 10 xe sáng sớm', color: 'from-teal-600 to-emerald-800', icon: 'truck', syncStatus: 'synced', dataUrl: null },
+        { id: 'm2', stopId: 's0', stopName: 'TP.HCM', vehicleCode: 'X03', uploader: 'Hoàng Sơn', time: '05:44', label: 'Bốc xếp 180 thùng quà', color: 'from-amber-500 to-orange-700', icon: 'package', syncStatus: 'synced', dataUrl: null },
+        { id: 'm3', stopId: 's1', stopName: 'Dầu Giây', vehicleCode: 'X02', uploader: 'Lan Anh', time: '06:28', label: 'Cả đoàn ăn sáng tập trung', color: 'from-sky-500 to-blue-700', icon: 'coffee', syncStatus: 'synced', dataUrl: null },
+        { id: 'm4', stopId: 's2', stopName: 'Định Quán', vehicleCode: 'X08', uploader: 'Khả Như', time: '06:50', label: 'Đội hình dừng nghỉ trước đèo', color: 'from-violet-600 to-purple-800', icon: 'camera', syncStatus: 'synced', dataUrl: null }
+      ]
+    };
+
+    // ---------- Helpers ----------
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function getVehicle(id) {
+      return state.vehicles.find(v => v.id === id);
+    }
+
+    function currentVehicleId() {
+      return state.actor === 'btc' ? 'v01' : state.actor;
+    }
+
+    function canSpeakOnDrivers() {
+      return state.actor === 'btc' || state.roleMode === 'driver';
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatNow() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function getConvoyGapStats() {
+      return ConvoyGps.gapStats(state.vehicles, haversineKm, Date.now());
+    }
+
+    // ---------- Populate Actor Switcher ----------
+    function renderActorSwitcher() {
+      const sel = $('activeActorSelect');
+      const prev = state.actor;
+      sel.innerHTML = `<option value="btc">BTC · Trưởng đoàn (Toàn quyền)</option>` +
+        state.vehicles.map(v => `<option value="${v.id}">${v.code} · ${v.leader} (${v.role})</option>`).join('');
+      sel.value = prev;
+
+      const roleBtn = $('roleModeBtn');
+      if (state.actor === 'btc') {
+        roleBtn.textContent = 'BTC';
+        roleBtn.className = 'shrink-0 px-2.5 py-2 rounded-xl bg-amber-400 text-slate-900 text-[11px] font-extrabold border border-amber-300 transition';
+        $('editBroadcastBtn').classList.remove('hidden');
+      } else {
+        const isDriver = state.roleMode === 'driver';
+        roleBtn.textContent = isDriver ? 'Trưởng xe' : 'Thành viên';
+        roleBtn.className = isDriver
+          ? 'shrink-0 px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold border border-white/20 transition'
+          : 'shrink-0 px-2.5 py-2 rounded-xl bg-slate-900/50 text-teal-100 text-[11px] font-semibold border border-teal-400/30 transition';
+        $('editBroadcastBtn').classList.add('hidden');
+      }
+    }
+
+    function renderHeaderStats() {
+      const checkedPax = state.vehicles.reduce((s, v) => s + v.checkedInPax, 0);
+      const maxPax = state.vehicles.reduce((s, v) => s + v.maxPax, 0);
+      const gifts = state.vehicles.reduce((s, v) => s + v.giftBoxes, 0);
+      $('headerSubtitle').textContent = `${state.vehicles.length} xe · ${checkedPax}/${maxPax} người · ${gifts} thùng quà`;
+      $('broadcastText').textContent = state.broadcastText;
+
+      const pendingCount = state.taskSwaps.filter(sw => sw.status === 'pending').length;
+      const swapBadge = $('navSwapBadge');
+      swapBadge.textContent = pendingCount;
+      swapBadge.classList.toggle('hidden', pendingCount === 0);
+
+      const queuedCount = state.mediaItems.filter(m => m.syncStatus === 'queued').length;
+      const qBadge = $('navQueueBadge');
+      qBadge.textContent = queuedCount;
+      qBadge.classList.toggle('hidden', queuedCount === 0);
+
+      if (state.sosAlert) {
+        const v = getVehicle(state.sosAlert.vehicleId);
+        $('sosActiveBanner').classList.remove('hidden');
+        $('sosActiveText').textContent = `SOS ${v.code}: ${state.sosAlert.type}${state.sosAlert.note ? ' — ' + state.sosAlert.note : ''}`;
+      } else {
+        $('sosActiveBanner').classList.add('hidden');
+      }
+    }
+
+    // ---------- Leaflet Map ----------
+    let map = null;
+    let vehicleMarkers = {};
+    let simTimer = null;
+
+    function initMap() {
+      if (map || typeof L === 'undefined') return;
+      map = L.map('convoyMap', { zoomControl: true }).setView([11.185, 107.342], 12);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Esri'
+      }).addTo(map);
+
+      const coords = ROUTE_STOPS.map(s => [s.lat, s.lng]);
+      L.polyline(coords, { color: '#0f766e', weight: 4, opacity: 0.75, dashArray: '8 6' }).addTo(map);
+
+      ROUTE_STOPS.forEach(stop => {
+        const bg = stop.status === 'done' ? '#059669' : stop.status === 'current' ? '#d97706' : '#475569';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="width:16px;height:16px;border-radius:999px;background:${bg};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)"></div>`,
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+        L.marker([stop.lat, stop.lng], { icon })
+          .addTo(map)
+          .bindPopup(`<div style="font-size:12px"><b>${stop.name}</b><br/>${stop.note}</div>`);
+      });
+
+      syncMapMarkers();
+    }
+
+    function syncMapMarkers() {
+      if (!map) return;
+      state.vehicles.forEach(v => {
+        const isSos = state.sosAlert && state.sosAlert.vehicleId === v.id;
+        const color = isSos ? '#dc2626' : (ROLE_META[v.role]?.color || '#0f766e');
+        const html = `<div class="vehicle-pin ${isSos ? 'pulse-alert' : ''}" style="background:${color}">${v.code}</div>`;
+        const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
+
+        if (!vehicleMarkers[v.id]) {
+          const marker = L.marker([v.lat, v.lng], { icon }).addTo(map);
+          marker.on('click', () => {
+            state.selectedVehicleId = v.id;
+            renderSelectedVehicleCard();
+          });
+          vehicleMarkers[v.id] = marker;
+        } else {
+          vehicleMarkers[v.id].setLatLng([v.lat, v.lng]);
+          vehicleMarkers[v.id].setIcon(icon);
+        }
+      });
+    }
+
+    function renderMapTab() {
+      const { mode, lead, farthest, maxGap, liveCount } = getConvoyGapStats();
+      const card = $('gapAlertCard');
+      if (mode === 'waiting') {
+        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-amber-50 border-amber-200 text-amber-900';
+        card.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold">Chưa đủ GPS để kiểm tra tách đoàn</p>
+            <p class="text-[11px] text-amber-700">Cần xe đầu (${lead.code}) và ít nhất 1 xe khác đang chia sẻ.</p>
+          </div>
+        `;
+      } else if (maxGap >= 2.0) {
+        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-red-50 border-red-200 text-red-900';
+        card.innerHTML = `
+          <div class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="alert-circle" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold">Cảnh báo tách đoàn: ${farthest.code} cách ${lead.code} ${maxGap.toFixed(1)} km</p>
+            <p class="text-[11px] text-red-700">Ngưỡng an toàn: 2.0 km · Gọi trưởng xe hoặc báo trên kênh Tài xế.</p>
+          </div>
+        `;
+      } else {
+        card.className = 'rounded-2xl p-3 flex items-center gap-2.5 border shadow-sm bg-emerald-50 border-emerald-200 text-emerald-900';
+        card.innerHTML = `
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold">Đội hình ổn định (${maxGap.toFixed(1)} km)</p>
+            <p class="text-[11px] text-emerald-700">${mode === 'live' ? `${liveCount}/${state.vehicles.length} xe đang chia sẻ GPS` : 'Đang dùng vị trí mẫu, chưa xe nào chia sẻ GPS'}</p>
+          </div>
+        `;
+      }
+
+      // Stops list
+      $('routeStopsList').innerHTML = ROUTE_STOPS.map(stop => {
+        const dotCls = stop.status === 'done'
+          ? 'bg-emerald-500 text-white'
+          : stop.status === 'current'
+            ? 'bg-amber-500 text-white'
+            : 'bg-slate-200 text-slate-600';
+        const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+        return `
+          <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 h-6 rounded-full ${dotCls} flex items-center justify-center shrink-0 text-[10px] font-bold">
+                ${stop.status === 'done' ? '✓' : stop.status === 'current' ? '●' : '○'}
+              </span>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${stop.name}</p>
+                <p class="text-[11px] text-slate-500 truncate">${stop.note}</p>
+              </div>
+            </div>
+            <a href="${gmaps}" target="_blank" rel="noopener" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold">
+              <i data-lucide="navigation" class="w-3 h-3"></i>
+              <span>Dẫn đường</span>
+            </a>
+          </div>
+        `;
+      }).join('');
+
+      renderSelectedVehicleCard();
+      syncMapMarkers();
+      lucide.createIcons();
+    }
+
+    function renderSelectedVehicleCard() {
+      const v = getVehicle(state.selectedVehicleId) || state.vehicles[0];
+      const lead = state.vehicles[0];
+      const dist = haversineKm(lead.lat, lead.lng, v.lat, v.lng);
+      const roleCls = ROLE_META[v.role]?.badge || 'bg-slate-100 text-slate-700';
+      const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`;
+      $('selectedVehicleCard').innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-slate-900">${v.name}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Biển số ${v.plate} · ${v.leader} · Cách xe đầu ${dist.toFixed(1)} km</p>
+            <p class="text-[11px] text-slate-500">${gpsLabel(v)}</p>
+            <p class="text-[11px] text-slate-600 mt-1">Điểm danh: <b>${v.checkedInPax}/${v.maxPax} người</b> · Đang chở: <b>${v.giftBoxes} thùng quà</b></p>
+          </div>
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <a href="tel:${v.phone}" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
+              <i data-lucide="phone" class="w-3 h-3"></i> Gọi
+            </a>
+            <a href="${gmaps}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">
+              <i data-lucide="map" class="w-3 h-3"></i> Định vị
+            </a>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function toggleSimMove() {
+      if (sync.active || gps.active) return showToast('Đang dùng dữ liệu thật, không mô phỏng');
+      state.simMoving = !state.simMoving;
+      $('simMoveLabel').textContent = state.simMoving ? 'Đang chạy...' : 'Mô phỏng chạy';
+      if (state.simMoving) {
+        simTimer = setInterval(() => {
+          // Move convoy slightly toward Bảo Lộc (northeast)
+          state.vehicles.forEach((v, idx) => {
+            if (state.sosAlert && state.sosAlert.vehicleId === v.id) return;
+            const speed = idx === 9 ? 0.0007 : 0.0008 + Math.random() * 0.00025;
+            v.lat += speed * 0.72;
+            v.lng += speed * 0.94;
+          });
+          renderMapTab();
+        }, 1200);
+        showToast('Đang mô phỏng 10 xe di chuyển về Bảo Lộc');
+      } else {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+    }
+
+    // ---------- Tab 2: Tasks & Swaps ----------
+    function renderTasksTab() {
+      const pending = state.taskSwaps.filter(s => s.status === 'pending');
+      $('pendingSwapsContainer').innerHTML = pending.map(sw => {
+        const fromV = getVehicle(sw.fromVehicleId);
+        const toV = getVehicle(sw.toVehicleId);
+        const task = sw.taskId ? state.tasks.find(t => t.id === sw.taskId) : null;
+        const desc = sw.type === 'gift'
+          ? `San <b>${sw.giftCount} thùng quà</b>`
+          : `Chuyển nhiệm vụ: <b>"${task ? task.title : ''}"</b>`;
+        return `
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs text-amber-950">
+                <span class="inline-block px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold text-[10px] mr-1">Chờ xác nhận</span>
+                <span class="text-[10px] text-amber-700">${sw.time}</span>
+                <p class="mt-1">${fromV.code} → ${toV.code}: ${desc}</p>
+                <p class="text-[11px] text-amber-800 mt-0.5">Lý do: ${sw.reason || 'Hỗ trợ đoàn'}</p>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button data-accept-swap="${sw.id}" class="flex-1 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">Xác nhận nhận</button>
+              <button data-reject-swap="${sw.id}" class="px-3 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-semibold">Từ chối</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Subtab toggle styles
+      const isMy = state.subTaskTab === 'my';
+      $('subTabMyTasks').className = isMy
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-800 shadow-sm'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+      $('subTabAllTasks').className = !isMy
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-800 shadow-sm'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+
+      $('myTasksView').classList.toggle('hidden', !isMy);
+      $('allTasksView').classList.toggle('hidden', isMy);
+
+      const curV = getVehicle(currentVehicleId());
+      const myTasks = state.tasks.filter(t => t.vehicleId === curV.id);
+      $('myTasksView').innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">${curV.name}</h3>
+              <p class="text-[11px] text-slate-500">${curV.role} · ${curV.leader} (${curV.checkedInPax}/${curV.maxPax} người)</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 text-center">
+              <div class="text-base font-extrabold text-amber-700">${curV.giftBoxes}</div>
+              <div class="text-[9px] font-bold text-amber-800 uppercase">Thùng quà</div>
+            </div>
+          </div>
+          <div class="mt-3 space-y-2">
+            ${myTasks.length ? myTasks.map(t => `
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border ${t.done ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} cursor-pointer">
+                <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-teal-700" />
+                <span class="text-xs ${t.done ? 'line-through text-slate-500' : 'text-slate-800 font-medium'}">${t.title}</span>
+              </label>
+            `).join('') : '<p class="text-xs text-slate-500 italic">Xe này chưa có nhiệm vụ tồn đọng.</p>'}
+          </div>
+        </div>
+      `;
+
+      $('allTasksView').innerHTML = state.vehicles.map(v => {
+        const vt = state.tasks.filter(t => t.vehicleId === v.id);
+        const doneCount = vt.filter(t => t.done).length;
+        const roleCls = ROLE_META[v.role]?.badge || 'bg-slate-100 text-slate-700';
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-extrabold text-slate-900 truncate">${v.code} · ${v.leader}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
+              </div>
+              <span class="text-[11px] font-bold text-amber-700 shrink-0">${v.giftBoxes} thùng</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mb-1.5">Hoàn thành: ${doneCount}/${vt.length} nhiệm vụ</p>
+            <div class="space-y-1">
+              ${vt.map(t => `<div class="text-[11px] flex items-center gap-1.5 ${t.done ? 'text-emerald-700 line-through' : 'text-slate-700'}"><span>${t.done ? '✓' : '•'}</span><span>${t.title}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      $('swapLogList').innerHTML = state.swapLog.length
+        ? state.swapLog.map(l => `<div class="flex gap-2"><span class="text-slate-400 font-mono shrink-0">${l.time}</span><span>${l.text}</span></div>`).join('')
+        : '<p class="text-slate-400 italic">Chưa có lịch sử bàn giao.</p>';
+
+      lucide.createIcons();
+    }
+
+    // ---------- Swap Modal ----------
+    let swapModalType = 'task';
+    function openSwapModal() {
+      const vOpts = state.vehicles.map(v => `<option value="${v.id}">${v.code} · ${v.leader} (${v.giftBoxes} thùng)</option>`).join('');
+      $('swapFromSelect').innerHTML = vOpts;
+      $('swapToSelect').innerHTML = vOpts;
+      $('swapFromSelect').value = currentVehicleId();
+      const defaultTo = state.vehicles.find(v => v.id !== currentVehicleId()).id;
+      $('swapToSelect').value = defaultTo;
+      $('swapReasonInput').value = '';
+      setSwapType('task');
+      refreshSwapModalFields();
+      $('swapModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function setSwapType(type) {
+      swapModalType = type;
+      $('swapTypeTaskBtn').className = type === 'task'
+        ? 'py-2 rounded-xl text-xs font-bold bg-teal-700 text-white'
+        : 'py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700';
+      $('swapTypeGiftBtn').className = type === 'gift'
+        ? 'py-2 rounded-xl text-xs font-bold bg-teal-700 text-white'
+        : 'py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700';
+      $('swapTaskWrap').classList.toggle('hidden', type !== 'task');
+      $('swapGiftWrap').classList.toggle('hidden', type !== 'gift');
+    }
+
+    function refreshSwapModalFields() {
+      const fromV = getVehicle($('swapFromSelect').value);
+      const availTasks = state.tasks.filter(t => t.vehicleId === fromV.id && !t.done);
+      $('swapTaskSelect').innerHTML = availTasks.length
+        ? availTasks.map(t => `<option value="${t.id}">${t.title}</option>`).join('')
+        : '<option value="">(Không có nhiệm vụ chưa xong)</option>';
+      $('swapGiftHint').textContent = `Xe nguồn hiện có: ${fromV.giftBoxes} thùng quà`;
+    }
+
+    function submitSwap() {
+      const fromId = $('swapFromSelect').value;
+      const toId = $('swapToSelect').value;
+      const reason = $('swapReasonInput').value.trim();
+      if (fromId === toId) {
+        showToast('Xe chuyển và xe nhận phải khác nhau');
+        return;
+      }
+      if (swapModalType === 'task') {
+        const taskId = $('swapTaskSelect').value;
+        if (!taskId) {
+          showToast('Xe này không còn nhiệm vụ để chuyển');
+          return;
+        }
+        const dup = state.taskSwaps.some(s => s.status === 'pending' && s.taskId === taskId);
+        if (dup) {
+          showToast('Nhiệm vụ này đang có yêu cầu chờ xác nhận');
+          return;
+        }
+        state.taskSwaps.unshift({
+          id: 'sw' + Date.now(),
+          type: 'task',
+          fromVehicleId: fromId,
+          toVehicleId: toId,
+          taskId,
+          giftCount: 0,
+          reason: reason || 'Hỗ trợ điều phối',
+          status: 'pending',
+          time: formatNow()
+        });
+      } else {
+        const fromV = getVehicle(fromId);
+        const qty = parseInt($('swapGiftInput').value, 10);
+        if (!qty || qty <= 0 || qty > fromV.giftBoxes) {
+          showToast(`Số thùng phải từ 1 đến ${fromV.giftBoxes}`);
+          return;
+        }
+        state.taskSwaps.unshift({
+          id: 'sw' + Date.now(),
+          type: 'gift',
+          fromVehicleId: fromId,
+          toVehicleId: toId,
+          taskId: null,
+          giftCount: qty,
+          reason: reason || 'San tải thùng quà',
+          status: 'pending',
+          time: formatNow()
+        });
+      }
+      $('swapModal').classList.add('hidden');
+      renderHeaderStats();
+      renderTasksTab();
+      showToast('Đã gửi yêu cầu đổi nhiệm vụ / san quà');
+    }
+
+    // ---------- Tab 3: PTT Walkie-Talkie ----------
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let pttTimerInterval = null;
+    let pttSeconds = 0;
+    let isRecording = false;
+    let wakeLockSentinel = null;
+    let wakeLockOn = false;
+
+    function playChime(freq = 660, duration = 0.12) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, duration * 1000);
+      } catch (e) {}
+    }
+
+    function renderPttTab() {
+      const isDrivers = state.pttChannel === 'drivers';
+      $('pttChanDrivers').className = isDrivers
+        ? 'flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm'
+        : 'flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600';
+      $('pttChanAll').className = !isDrivers
+        ? 'flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-teal-700 text-white shadow-sm'
+        : 'flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600';
+
+      const allowed = !isDrivers || canSpeakOnDrivers();
+      const notice = $('pttRoleNotice');
+      const holdBtn = $('pttHoldBtn');
+      if (isDrivers) {
+        if (allowed) {
+          notice.className = 'text-[11px] px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-100 font-medium';
+          notice.textContent = 'Kênh Tài xế (10 xe): Bạn có quyền bấm giữ để nói. Mọi tin thoại tự phát lại được khi qua vùng mất sóng.';
+          holdBtn.disabled = false;
+          holdBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        } else {
+          notice.className = 'text-[11px] px-3 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 font-medium';
+          notice.textContent = 'Chế độ Thành viên: Bạn đang nghe Kênh Tài xế. Muốn nói hãy chuyển sang kênh "Cả đoàn (~40)".';
+          holdBtn.disabled = true;
+          holdBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        }
+      } else {
+        notice.className = 'text-[11px] px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium';
+        notice.textContent = 'Kênh Cả đoàn (~40 người): Tất cả thành viên đều có thể bấm giữ nói (tối đa 20 giây/lượt).';
+        holdBtn.disabled = false;
+        holdBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+      }
+
+      const clips = state.pttClips.filter(c => c.channel === state.pttChannel);
+      $('pttClipsList').innerHTML = clips.map(c => `
+        <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <button data-play-clip="${c.id}" class="w-9 h-9 rounded-full bg-teal-700 hover:bg-teal-800 text-white flex items-center justify-center shrink-0 active:scale-95">
+            <i data-lucide="play" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-slate-900">${c.vehicleCode} · ${c.sender}</span>
+              <span class="text-[10px] text-slate-400 font-mono">${c.time} · ${c.duration}s</span>
+            </div>
+            <p class="text-[11px] text-slate-600 truncate">${c.note}</p>
+          </div>
+          ${c.audioUrl ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Mic thật</span>' : ''}
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    async function startPttRecording(e) {
+      if (e) e.preventDefault();
+      if (isRecording) return;
+      if (state.pttChannel === 'drivers' && !canSpeakOnDrivers()) {
+        showToast('Chỉ Trưởng xe/BTC được nói trên Kênh Tài xế');
+        return;
+      }
+      isRecording = true;
+      pttSeconds = 0;
+      recordedChunks = [];
+      $('pttHoldBtn').classList.add('recording');
+      $('pttBtnText').textContent = 'Đang nói...';
+      $('pttWaveContainer').classList.remove('opacity-0');
+      $('pttStatusLine').textContent = 'Bạn đang giữ mic (Floor Control đã khóa)...';
+      playChime(740, 0.08);
+
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? 'audio/webm;codecs=opus'
+            : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+          mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
+          mediaRecorder.start();
+        }
+      } catch (err) {
+        mediaRecorder = null;
+      }
+
+      clearInterval(pttTimerInterval);
+      pttTimerInterval = setInterval(() => {
+        pttSeconds += 1;
+        $('pttTimer').textContent = `${pttSeconds}s / 20s`;
+        if (pttSeconds >= 20) stopPttRecording();
+      }, 1000);
+    }
+
+    function stopPttRecording(e) {
+      if (e) e.preventDefault();
+      if (!isRecording) return;
+      isRecording = false;
+      clearInterval(pttTimerInterval);
+      $('pttHoldBtn').classList.remove('recording');
+      $('pttBtnText').textContent = 'Giữ để nói';
+      $('pttTimer').textContent = 'Tối đa 20s';
+      $('pttWaveContainer').classList.add('opacity-0');
+      playChime(520, 0.08);
+
+      const dur = Math.max(1, pttSeconds);
+      const v = state.actor === 'btc' ? { code: 'BTC', leader: 'Trưởng đoàn' } : getVehicle(state.actor);
+
+      const finalizeClip = (audioUrl) => {
+        state.pttClips.unshift({
+          id: 'c' + Date.now(),
+          channel: state.pttChannel,
+          vehicleCode: v.code,
+          sender: v.leader,
+          duration: dur,
+          time: formatNow(),
+          note: audioUrl
+            ? (state.online ? 'Đoạn thoại ghi trực tiếp từ mic' : 'Đoạn thoại chờ mạng (Offline Queue)')
+            : (state.online ? 'Đoạn thoại mô phỏng (chưa cấp quyền mic)' : 'Tin thoại lưu hàng đợi khi mất sóng'),
+          audioUrl
+        });
+        $('pttStatusLine').textContent = state.online
+          ? `Đã phát tin thoại ${dur}s lên kênh ${state.pttChannel === 'drivers' ? 'Tài xế' : 'Cả đoàn'}`
+          : `Đã lưu hàng đợi offline (${dur}s) · Tự gửi khi có 4G`;
+        renderPttTab();
+      };
+
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          mediaRecorder.stream.getTracks().forEach(t => t.stop());
+          const url = URL.createObjectURL(blob);
+          mediaRecorder = null;
+          finalizeClip(url);
+        };
+        mediaRecorder.stop();
+      } else {
+        finalizeClip(null);
+      }
+    }
+
+    async function toggleWakeLock() {
+      wakeLockOn = !wakeLockOn;
+      if (wakeLockOn && 'wakeLock' in navigator) {
+        try { wakeLockSentinel = await navigator.wakeLock.request('screen'); } catch (e) {}
+      } else if (wakeLockSentinel) {
+        try { await wakeLockSentinel.release(); } catch (e) {}
+        wakeLockSentinel = null;
+      }
+      $('wakeLockBtn').className = wakeLockOn
+        ? 'shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-amber-400 text-[11px] font-bold text-amber-900 bg-amber-100'
+        : 'shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-700 bg-slate-50';
+      $('wakeLockLabel').textContent = wakeLockOn ? 'Đang giữ sáng' : 'Giữ sáng';
+      showToast(wakeLockOn ? 'Đã bật giữ sáng màn hình cho Tài xế' : 'Đã tắt giữ sáng màn hình');
+    }
+
+    // ---------- Tab 4: Shared Media ----------
+    function renderMediaTab() {
+      const queued = state.mediaItems.filter(m => m.syncStatus === 'queued').length;
+      $('mediaStatsText').textContent = `${state.mediaItems.length} ảnh trong kho · ${queued > 0 ? queued + ' ảnh chờ mạng' : 'Tất cả đã đồng bộ'}`;
+      $('offlineQueueBar').classList.toggle('hidden', queued === 0);
+      $('offlineQueueText').textContent = `${queued} ảnh đang chờ có 4G/Wi-Fi để đẩy lên Drive`;
+
+      const filters = [
+        { id: 'all', label: 'Tất cả' },
+        ...ROUTE_STOPS.map(s => ({ id: s.id, label: s.name.split(' (')[0] }))
+      ];
+      $('mediaFilterChips').innerHTML = filters.map(f => `
+        <button data-media-filter="${f.id}" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-bold ${state.mediaFilter === f.id ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'}">${f.label}</button>
+      `).join('');
+
+      $('toggleSelectModeBtn').textContent = state.selectMode ? 'Hủy chọn' : 'Chọn nhiều ảnh';
+      $('downloadSelectedBtn').classList.toggle('hidden', !state.selectMode);
+      $('downloadSelectedLabel').textContent = `Tải về (${state.selectedMediaIds.length})`;
+
+      const list = state.mediaFilter === 'all'
+        ? state.mediaItems
+        : state.mediaItems.filter(m => m.stopId === state.mediaFilter);
+
+      $('mediaGrid').innerHTML = list.map(m => {
+        const selected = state.selectedMediaIds.includes(m.id);
+        return `
+          <div data-media-card="${m.id}" class="relative bg-white rounded-2xl overflow-hidden border ${selected ? 'border-teal-600 ring-2 ring-teal-500' : 'border-slate-200'} shadow-sm cursor-pointer">
+            ${m.dataUrl
+              ? `<img src="${m.dataUrl}" alt="${m.label}" class="w-full h-32 object-cover" />`
+              : `<div class="w-full h-32 bg-gradient-to-br ${m.color} flex flex-col items-center justify-center text-white/95">
+                   <i data-lucide="${m.icon}" class="w-8 h-8 mb-1"></i>
+                   <span class="text-[10px] font-bold uppercase tracking-wider opacity-90">${m.stopName}</span>
+                 </div>`}
+            ${m.syncStatus === 'queued'
+              ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-extrabold shadow">Chờ mạng</span>'
+              : '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[9px] font-bold">' + m.vehicleCode + '</span>'}
+            ${state.selectMode
+              ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full ${selected ? 'bg-teal-600 text-white' : 'bg-white/90 text-slate-400'} flex items-center justify-center text-[11px] font-bold border border-slate-300">${selected ? '✓' : ''}</span>`
+              : ''}
+            <div class="p-2">
+              <p class="text-[11px] font-bold text-slate-800 truncate">${m.label}</p>
+              <p class="text-[10px] text-slate-500">${m.uploader} · ${m.time}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function handleMediaUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (driveQueue) {
+        e.target.value = '';
+        queueForDrive(files);
+        return;
+      }
+      const v = state.actor === 'btc' ? getVehicle('v01') : getVehicle(state.actor);
+      const stop = state.mediaFilter === 'all' ? ROUTE_STOPS[2] : ROUTE_STOPS.find(s => s.id === state.mediaFilter) || ROUTE_STOPS[2];
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          state.mediaItems.unshift({
+            id: 'm' + Date.now() + Math.random().toString(16).slice(2, 6),
+            stopId: stop.id,
+            stopName: stop.name.split(' (')[0],
+            vehicleCode: v.code,
+            uploader: v.leader,
+            time: formatNow(),
+            label: file.name.replace(/\.[^.]+$/, '').slice(0, 26),
+            color: 'from-teal-600 to-cyan-700',
+            icon: 'image',
+            syncStatus: state.online ? 'synced' : 'queued',
+            dataUrl: ev.target.result
+          });
+          renderHeaderStats();
+          renderMediaTab();
+        };
+        reader.readAsDataURL(file);
+      });
+      e.target.value = '';
+      showToast(state.online ? `Đã tải ${files.length} ảnh lên kho chung` : `Mất sóng — đã đưa ${files.length} ảnh vào hàng đợi`);
+    }
+
+    // ---------- Tab 5: Convoy List ----------
+    function renderConvoyTab() {
+      const checked = state.vehicles.reduce((s, v) => s + v.checkedInPax, 0);
+      const maxPax = state.vehicles.reduce((s, v) => s + v.maxPax, 0);
+      const gifts = state.vehicles.reduce((s, v) => s + v.giftBoxes, 0);
+      $('statVehicles').textContent = state.vehicles.length;
+      $('statPax').textContent = `${checked}/${maxPax}`;
+      $('statGifts').textContent = gifts;
+
+      $('convoyList').innerHTML = state.vehicles.map(v => {
+        const roleCls = ROLE_META[v.role]?.badge || 'bg-slate-100 text-slate-700';
+        const isFull = v.checkedInPax >= v.maxPax;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-extrabold text-slate-900">${v.name}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${roleCls}">${v.role}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${v.plate} · Trưởng xe: <b>${v.leader}</b></p>
+                <p class="text-[10px] text-slate-400 mt-0.5 truncate">TV: ${v.members.join(', ')}</p>
+              </div>
+              ${canEditVehicle(v.id) ? `<button data-edit-vehicle="${v.id}" class="ml-auto shrink-0 px-2.5 h-9 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold">Sửa</button>` : ''}
+              <a href="tel:${v.phone}" class="shrink-0 w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
+                <i data-lucide="phone" class="w-4 h-4"></i>
+              </a>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div class="flex items-center gap-1.5">
+                <button data-pax-dec="${v.id}" class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-slate-700">−</button>
+                <span class="text-xs font-extrabold px-1.5 ${isFull ? 'text-emerald-700' : 'text-amber-600'}">${v.checkedInPax}/${v.maxPax} người</span>
+                <button data-pax-inc="${v.id}" class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-slate-700">+</button>
+              </div>
+              <select data-status-sel="${v.id}" class="text-[11px] font-bold rounded-lg border border-slate-200 px-2 py-1 bg-slate-50">
+                ${Object.entries(STATUS_META).map(([k, m]) => `<option value="${k}" ${v.status === k ? 'selected' : ''}>${m.label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // ---------- Tab Switching ----------
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      $('tab-' + tab).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-teal-700 bg-teal-50'
+          : 'nav-btn relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500';
+      });
+
+      if (tab === 'map') {
+        setTimeout(() => { initMap(); if (map) map.invalidateSize(); renderMapTab(); }, 60);
+      } else if (tab === 'tasks') {
+        renderTasksTab();
+      } else if (tab === 'ptt') {
+        renderPttTab();
+      } else if (tab === 'media') {
+        renderMediaTab();
+      } else if (tab === 'convoy') {
+        renderConvoyTab();
+      }
+      lucide.createIcons();
+    }
+
+    // ---------- Event Wiring ----------
+    function initEvents() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      $('activeActorSelect').addEventListener('change', (e) => {
+        state.actor = e.target.value;
+        if (state.actor !== 'btc') state.selectedVehicleId = state.actor;
+        renderActorSwitcher();
+        renderHeaderStats();
+        switchTab(state.activeTab);
+      });
+
+      $('roleModeBtn').addEventListener('click', () => {
+        if (state.actor === 'btc') {
+          showToast('Bạn đang ở quyền BTC · Toàn quyền');
+          return;
+        }
+        state.roleMode = state.roleMode === 'driver' ? 'member' : 'driver';
+        renderActorSwitcher();
+        if (state.activeTab === 'ptt') renderPttTab();
+        showToast(state.roleMode === 'driver' ? 'Đã chuyển sang chế độ Trưởng xe' : 'Đã chuyển sang chế độ Thành viên');
+      });
+
+      $('networkToggleBtn').addEventListener('click', () => {
+        state.online = !state.online;
+        $('networkDot').className = state.online ? 'w-2 h-2 rounded-full bg-emerald-300' : 'w-2 h-2 rounded-full bg-amber-300';
+        $('networkLabel').textContent = state.online ? 'Trực tuyến' : 'Mất sóng';
+        $('networkToggleBtn').className = state.online
+          ? 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 active:scale-95 transition'
+          : 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-amber-500/35 text-amber-100 border border-amber-300/60 active:scale-95 transition';
+        if (state.online) {
+          const queued = driveQueue ? [] : state.mediaItems.filter(m => m.syncStatus === 'queued');
+          if (queued.length) {
+            queued.forEach(m => m.syncStatus = 'synced');
+            showToast(`Có sóng lại · Đã đồng bộ ${queued.length} ảnh lên Drive`);
+          } else {
+            showToast('Đã kết nối lại mạng 4G');
+          }
+          renderHeaderStats();
+          if (state.activeTab === 'media') renderMediaTab();
+        } else {
+          showToast('Mô phỏng mất sóng · Ảnh/tin thoại sẽ vào hàng đợi');
+        }
+      });
+
+      // Broadcast modal
+      $('editBroadcastBtn').addEventListener('click', () => {
+        $('broadcastInput').value = state.broadcastText;
+        $('broadcastModal').classList.remove('hidden');
+      });
+      $('closeBroadcastModalBtn').addEventListener('click', () => $('broadcastModal').classList.add('hidden'));
+      $('saveBroadcastBtn').addEventListener('click', () => {
+        const val = $('broadcastInput').value.trim();
+        if (val) {
+          state.broadcastText = val;
+          renderHeaderStats();
+          showToast('Đã ghim thông báo mới toàn đoàn');
+        }
+        $('broadcastModal').classList.add('hidden');
+      });
+
+      // Map buttons
+      $('simMoveBtn').addEventListener('click', toggleSimMove);
+      $('fitRouteBtn').addEventListener('click', () => {
+        if (map) {
+          const bounds = L.latLngBounds(ROUTE_STOPS.map(s => [s.lat, s.lng]));
+          map.fitBounds(bounds, { padding: [24, 24] });
+        }
+      });
+
+      // SOS modal
+      $('sosOpenBtn').addEventListener('click', () => {
+        $('sosVehicleSelect').innerHTML = state.vehicles.map(v => `<option value="${v.id}">${v.code} · ${v.leader}</option>`).join('');
+        $('sosVehicleSelect').value = currentVehicleId();
+        $('sosNoteInput').value = '';
+        $('sosModal').classList.remove('hidden');
+      });
+      $('closeSosModalBtn').addEventListener('click', () => $('sosModal').classList.add('hidden'));
+      $('submitSosBtn').addEventListener('click', () => {
+        const vid = $('sosVehicleSelect').value;
+        state.sosAlert = {
+          vehicleId: vid,
+          type: $('sosTypeSelect').value,
+          note: $('sosNoteInput').value.trim()
+        };
+        const v = getVehicle(vid);
+        v.status = 'issue';
+        state.selectedVehicleId = vid;
+        $('sosModal').classList.add('hidden');
+        renderHeaderStats();
+        renderMapTab();
+        if (map) map.setView([v.lat, v.lng], 13);
+        showToast(`Đã phát SOS khẩn cấp cho ${v.code}`);
+      });
+      $('resolveSosBtn').addEventListener('click', () => {
+        if (state.sosAlert) {
+          const v = getVehicle(state.sosAlert.vehicleId);
+          if (v) v.status = 'moving';
+        }
+        state.sosAlert = null;
+        renderHeaderStats();
+        renderMapTab();
+        showToast('Đã đánh dấu hỗ trợ xong sự cố SOS');
+      });
+
+      // Tasks & swaps
+      $('subTabMyTasks').addEventListener('click', () => { state.subTaskTab = 'my'; renderTasksTab(); });
+      $('subTabAllTasks').addEventListener('click', () => { state.subTaskTab = 'all'; renderTasksTab(); });
+      $('openSwapModalBtn').addEventListener('click', openSwapModal);
+      $('closeSwapModalBtn').addEventListener('click', () => $('swapModal').classList.add('hidden'));
+      $('swapTypeTaskBtn').addEventListener('click', () => setSwapType('task'));
+      $('swapTypeGiftBtn').addEventListener('click', () => setSwapType('gift'));
+      $('swapFromSelect').addEventListener('change', refreshSwapModalFields);
+      $('submitSwapBtn').addEventListener('click', submitSwap);
+
+      $('tab-tasks').addEventListener('click', (e) => {
+        const acc = e.target.closest('[data-accept-swap]');
+        const swapBtn = acc || e.target.closest('[data-reject-swap]');
+        if (swapBtn && sync.active) {
+          resolveSharedSwap(acc ? acc.dataset.acceptSwap : swapBtn.dataset.rejectSwap, !!acc);
+          return;
+        }
+        if (acc) {
+          const sw = state.taskSwaps.find(s => s.id === acc.dataset.acceptSwap);
+          if (!sw) return;
+          const fromV = getVehicle(sw.fromVehicleId);
+          const toV = getVehicle(sw.toVehicleId);
+          sw.status = 'accepted';
+          if (sw.type === 'gift') {
+            const actual = Math.min(sw.giftCount, fromV.giftBoxes);
+            fromV.giftBoxes -= actual;
+            toV.giftBoxes += actual;
+            state.swapLog.unshift({ time: formatNow(), text: `${fromV.code} → ${toV.code}: Đã san ${actual} thùng quà` });
+          } else {
+            const t = state.tasks.find(x => x.id === sw.taskId);
+            if (t) {
+              t.vehicleId = toV.id;
+              state.swapLog.unshift({ time: formatNow(), text: `${fromV.code} → ${toV.code}: Đã chuyển "${t.title}"` });
+            }
+          }
+          renderHeaderStats();
+          renderTasksTab();
+          showToast('Đã xác nhận bàn giao 2 chiều');
+          return;
+        }
+        const rej = e.target.closest('[data-reject-swap]');
+        if (rej) {
+          const sw = state.taskSwaps.find(s => s.id === rej.dataset.rejectSwap);
+          if (sw) sw.status = 'rejected';
+          renderHeaderStats();
+          renderTasksTab();
+          showToast('Đã từ chối yêu cầu đổi');
+        }
+      });
+
+      $('tab-tasks').addEventListener('change', (e) => {
+        if (e.target.dataset.toggleTask) {
+          const t = state.tasks.find(x => x.id === e.target.dataset.toggleTask);
+          if (t) {
+            t.done = e.target.checked;
+            renderTasksTab();
+          }
+        }
+      });
+
+      // PTT
+      $('pttChanDrivers').addEventListener('click', () => { state.pttChannel = 'drivers'; renderPttTab(); });
+      $('pttChanAll').addEventListener('click', () => { state.pttChannel = 'all'; renderPttTab(); });
+      $('wakeLockBtn').addEventListener('click', toggleWakeLock);
+
+      const holdBtn = $('pttHoldBtn');
+      holdBtn.addEventListener('mousedown', startPttRecording);
+      holdBtn.addEventListener('touchstart', startPttRecording, { passive: false });
+      window.addEventListener('mouseup', stopPttRecording);
+      window.addEventListener('touchend', stopPttRecording);
+
+      $('pttClipsList').addEventListener('click', (e) => {
+        const playBtn = e.target.closest('[data-play-clip]');
+        if (!playBtn) return;
+        const clip = state.pttClips.find(c => c.id === playBtn.dataset.playClip);
+        if (!clip) return;
+        if (clip.audioUrl) {
+          const audio = new Audio(clip.audioUrl);
+          audio.play().catch(() => showToast('Không phát được audio'));
+          showToast(`Đang phát tin thoại của ${clip.vehicleCode} (${clip.duration}s)`);
+        } else {
+          playChime(620, 0.16);
+          showToast(`Phát mô phỏng ${clip.vehicleCode}: "${clip.note}"`);
+        }
+      });
+
+      // Media
+      $('mediaFileInput').addEventListener('change', handleMediaUpload);
+      $('syncQueueNowBtn').addEventListener('click', () => {
+        if (driveQueue) {
+          if (!canUpload()) return showToast('Đang mất sóng, ảnh vẫn được giữ trong hàng đợi');
+          driveQueue.flush();
+          return;
+        }
+        if (!state.online) {
+          showToast('Đang mất sóng — hãy bật lại nút Trực tuyến ở góc trên');
+          return;
+        }
+        state.mediaItems.forEach(m => m.syncStatus = 'synced');
+        renderHeaderStats();
+        renderMediaTab();
+        showToast('Đã đồng bộ toàn bộ ảnh lên kho chung');
+      });
+      $('toggleSelectModeBtn').addEventListener('click', () => {
+        state.selectMode = !state.selectMode;
+        if (!state.selectMode) state.selectedMediaIds = [];
+        renderMediaTab();
+      });
+      $('downloadSelectedBtn').addEventListener('click', () => {
+        if (!state.selectedMediaIds.length) {
+          showToast('Hãy chạm chọn ít nhất 1 ảnh');
+          return;
+        }
+        if (driveQueue) return $('openDriveFolderBtn').click();
+        showToast(`Đã chuẩn bị gói tải về (${state.selectedMediaIds.length} ảnh gốc)`);
+        state.selectMode = false;
+        state.selectedMediaIds = [];
+        renderMediaTab();
+      });
+      $('openDriveFolderBtn').addEventListener('click', () => {
+        const folder = window.DRIVE_CONFIG?.folderUrl;
+        if (folder) window.open(folder, '_blank', 'noopener');
+        else showToast('Chưa cấu hình thư mục Google Drive (xem DRIVE.md)');
+      });
+      $('mediaFilterChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-media-filter]');
+        if (!btn) return;
+        state.mediaFilter = btn.dataset.mediaFilter;
+        renderMediaTab();
+      });
+      $('mediaGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-media-card]');
+        if (!card) return;
+        const id = card.dataset.mediaCard;
+        if (state.selectMode) {
+          if (state.selectedMediaIds.includes(id)) {
+            state.selectedMediaIds = state.selectedMediaIds.filter(x => x !== id);
+          } else {
+            state.selectedMediaIds.push(id);
+          }
+          renderMediaTab();
+        } else {
+          const item = state.mediaItems.find(m => m.id === id);
+          if (item) showToast(`${item.label} · ${item.vehicleCode} (${item.stopName})`);
+        }
+      });
+
+      // Convoy roll-call & status
+      $('convoyList').addEventListener('click', (e) => {
+        const dec = e.target.closest('[data-pax-dec]');
+        const inc = e.target.closest('[data-pax-inc]');
+        if (dec) {
+          const v = getVehicle(dec.dataset.paxDec);
+          if (v && v.checkedInPax > 0) { v.checkedInPax -= 1; renderHeaderStats(); renderConvoyTab(); }
+        } else if (inc) {
+          const v = getVehicle(inc.dataset.paxInc);
+          if (v && v.checkedInPax < v.maxPax) { v.checkedInPax += 1; renderHeaderStats(); renderConvoyTab(); }
+        }
+      });
+      $('convoyList').addEventListener('change', (e) => {
+        const sid = e.target.dataset.statusSel;
+        if (sid) {
+          const v = getVehicle(sid);
+          if (v) { v.status = e.target.value; showToast(`${v.code} → ${STATUS_META[v.status].label}`); }
+        }
+      });
+    }
+
+    // ---------- Đồng bộ ----------
+    let sync = { active: false, flush() {} };
+
+    let sharedSignature = '';
+    function refreshShared() {
+      // Chỉ có vị trí xe đổi thì không vẽ lại các tab khác, tránh làm đóng menu đang mở.
+      const signature = JSON.stringify([state.broadcastText, state.sosAlert, state.tasks, state.taskSwaps, state.swapLog,
+        state.vehicles.map(({ lat, lng, gpsAt, ...rest }) => rest)]);
+      if (signature === sharedSignature) {
+        if (state.activeTab === 'map') renderMapTab();
+        return;
+      }
+      sharedSignature = signature;
+      renderActorSwitcher();
+      renderHeaderStats();
+      switchTab(state.activeTab);
+    }
+
+    async function resolveSharedSwap(id, accept) {
+      if (!sync.resolveSwap) return showToast('Đang kết nối, thử lại sau giây lát');
+      try {
+        const result = await sync.resolveSwap(id, accept, formatNow());
+        showToast({
+          accepted: 'Đã xác nhận bàn giao 2 chiều',
+          rejected: 'Đã từ chối yêu cầu đổi',
+          stale: 'Yêu cầu này đã được xử lý',
+          'not-enough': 'Xe chuyển không còn đủ thùng quà'
+        }[result]);
+      } catch (err) {
+        showToast('Cần có mạng để xác nhận bàn giao');
+      }
+    }
+
+    // ---------- GPS ----------
+    let gpsVehicleId = null;
+    let gpsWakeLock = null;
+    const gps = ConvoyGps.createSharer({
+      geolocation: navigator.geolocation,
+      distanceKm: haversineKm,
+      onPosition(pos) {
+        const v = getVehicle(gpsVehicleId);
+        if (!v) return;
+        Object.assign(v, pos);
+        sync.flush();
+        if (state.activeTab === 'map') renderMapTab();
+      },
+      onError(err) {
+        if (err.code === 1) {
+          stopGps();
+          showToast('Bạn chưa cho phép truy cập vị trí');
+        } else {
+          showToast('Chưa lấy được vị trí, sẽ thử lại');
+        }
+      }
+    });
+
+    function gpsLabel(v) {
+      if (!v.gpsAt) return 'Vị trí mẫu (chưa chia sẻ GPS)';
+      const min = Math.floor((Date.now() - v.gpsAt) / 60000);
+      return (ConvoyGps.isLive(v, Date.now()) ? 'GPS cập nhật ' : 'Mất tín hiệu, lần cuối ') + (min < 1 ? 'vừa xong' : `${min} phút trước`);
+    }
+
+    function renderGpsButton() {
+      $('gpsShareBtn').textContent = gps.active ? `Đang chia sẻ GPS ${getVehicle(gpsVehicleId).code} · Chạm để tắt` : 'Chia sẻ GPS xe tôi';
+    }
+
+    async function keepScreenOn() {
+      try { gpsWakeLock = await navigator.wakeLock.request('screen'); } catch (e) { gpsWakeLock = null; }
+    }
+
+    function stopGps() {
+      gps.stop();
+      if (gpsWakeLock) gpsWakeLock.release().catch(() => {});
+      gpsWakeLock = null;
+      renderGpsButton();
+    }
+
+    function toggleGps() {
+      if (gps.active) return stopGps();
+      if (state.actor === 'btc' || state.roleMode !== 'driver') {
+        return showToast('Hãy chọn xe của bạn ở vai Trưởng xe trước (mỗi xe chỉ 1 máy phát)');
+      }
+      if (!navigator.geolocation) return showToast('Máy này không hỗ trợ GPS');
+      if (state.simMoving) toggleSimMove();
+      gpsVehicleId = state.actor;
+      gps.start();
+      keepScreenOn();
+      renderGpsButton();
+      showToast('Giữ app mở trên màn hình để tiếp tục phát GPS');
+    }
+
+    $('gpsShareBtn').addEventListener('click', toggleGps);
+    // Đổi xe hoặc đổi vai thì ngừng phát, tránh gửi nhầm vị trí.
+    $('activeActorSelect').addEventListener('change', () => { if (gps.active) stopGps(); });
+    $('roleModeBtn').addEventListener('click', () => { if (gps.active && state.roleMode !== 'driver') stopGps(); });
+    document.addEventListener('visibilitychange', () => { if (gps.active && !document.hidden) keepScreenOn(); });
+    setInterval(() => { if (state.activeTab === 'map') renderMapTab(); }, 30000);
+
+    // ---------- Sửa thông tin xe ----------
+    let editingVehicleId = null;
+    const PROFILE_FIELDS = ['name', 'plate', 'leader', 'phone', 'members', 'maxPax'];
+
+    function canEditVehicle(id) {
+      return state.actor === 'btc' || (state.actor === id && state.roleMode === 'driver');
+    }
+
+    $('convoyList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-edit-vehicle]');
+      if (!btn) return;
+      editingVehicleId = btn.dataset.editVehicle;
+      const v = getVehicle(editingVehicleId);
+      PROFILE_FIELDS.forEach(f => { $('edit_' + f).value = f === 'members' ? v.members.join(', ') : v[f]; });
+      $('vehicleModal').classList.remove('hidden');
+    });
+    $('closeVehicleModalBtn').addEventListener('click', () => $('vehicleModal').classList.add('hidden'));
+    $('saveVehicleBtn').addEventListener('click', () => {
+      const result = ConvoyProfile.parse(Object.fromEntries(PROFILE_FIELDS.map(f => [f, $('edit_' + f).value])));
+      if (result.error) return showToast(result.error);
+      const v = getVehicle(editingVehicleId);
+      ConvoyProfile.apply(v, result.value);
+      ConvoyProfile.save(localStorage, v.id, result.value);
+      $('vehicleModal').classList.add('hidden');
+      renderActorSwitcher();
+      renderHeaderStats();
+      renderConvoyTab();
+      showToast(`Đã lưu thông tin ${v.code}`);
+    });
+    // Đổi vai thì vẽ lại để nút Sửa hiện đúng quyền.
+    $('roleModeBtn').addEventListener('click', () => { if (state.activeTab === 'convoy') renderConvoyTab(); });
+
+    // ---------- Kho ảnh Google Drive ----------
+    let driveQueue = null;
+    const canUpload = () => state.online && navigator.onLine;
+
+    // Mã gửi ảnh: lấy mã chuyến đã lưu, chưa có thì hỏi một lần.
+    function uploadCode() {
+      let code = localStorage.getItem('uploadCode') || localStorage.getItem('tripId');
+      if (!code) {
+        code = (prompt('Nhập mã chuyến để gửi ảnh lên Drive:') || '').trim();
+        if (code) localStorage.setItem('uploadCode', code);
+      }
+      return code;
+    }
+
+    function redrawMedia() {
+      renderHeaderStats();
+      if (state.activeTab === 'media') renderMediaTab();
+    }
+
+    function showQueued(item) {
+      if (state.mediaItems.some(m => m.id === item.id)) return;
+      state.mediaItems.unshift({
+        id: item.id, stopId: item.stopId, stopName: item.stopName, vehicleCode: item.vehicleCode,
+        uploader: item.uploader, time: item.time, label: ConvoySync.clean(item.name).slice(0, 26),
+        color: 'from-teal-600 to-cyan-700', icon: 'image', syncStatus: 'queued', dataUrl: URL.createObjectURL(item.blob)
+      });
+    }
+
+    async function queueForDrive(files) {
+      const v = getVehicle(currentVehicleId());
+      const stop = ROUTE_STOPS.find(s => s.id === state.mediaFilter) || ROUTE_STOPS[2];
+      let added = 0;
+      try {
+        for (const file of files) {
+          if (!file.type.startsWith('image/') || file.size > ConvoyDrive.MAX_BYTES) continue;
+          const item = {
+            id: 'm' + Date.now() + Math.random().toString(16).slice(2, 6), stopId: stop.id, stopName: stop.name.split(' (')[0],
+            vehicleCode: v.code, uploader: v.leader, time: formatNow(), name: file.name, blob: file
+          };
+          await driveQueue.add(item);
+          showQueued(item);
+          added++;
+        }
+      } catch (err) {
+        showToast('Máy không đủ chỗ để giữ ảnh chờ gửi');
+      }
+      redrawMedia();
+      if (added < files.length) showToast(`Bỏ qua ${files.length - added} tệp (chỉ nhận ảnh dưới 25 MB)`);
+      else showToast(canUpload() ? `Đang gửi ${added} ảnh lên Drive` : `Mất sóng, đã giữ ${added} ảnh để gửi sau`);
+      driveQueue.flush();
+    }
+
+    async function initDrive() {
+      const url = window.DRIVE_CONFIG?.uploadUrl;
+      if (!url || !window.indexedDB) return;
+      const store = ConvoyDrive.idbStore(indexedDB);
+      // Khi dùng Drive thật thì bỏ ảnh mẫu.
+      state.mediaItems.length = 0;
+      driveQueue = ConvoyDrive.createQueue({
+        store,
+        send: (item) => {
+          const code = uploadCode();
+          return code ? ConvoyDrive.upload(url, code, item) : Promise.resolve({ ok: false, error: 'code' });
+        },
+        isOnline: canUpload,
+        onSent(item) {
+          const m = state.mediaItems.find(x => x.id === item.id);
+          if (m) m.syncStatus = 'synced';
+          redrawMedia();
+        },
+        onError(error) {
+          if (error === 'code') localStorage.removeItem('uploadCode');
+          showToast({ code: 'Sai mã chuyến, bấm Đồng bộ để nhập lại', size: 'Có ảnh quá lớn', network: 'Chưa gửi được ảnh, sẽ thử lại' }[error] || 'Drive báo lỗi, ảnh vẫn được giữ lại');
+        }
+      });
+      (await store.all()).forEach(showQueued);
+      redrawMedia();
+      window.addEventListener('online', () => driveQueue.flush());
+      $('networkToggleBtn').addEventListener('click', () => { if (canUpload()) driveQueue.flush(); });
+      setInterval(() => driveQueue.flush(), 60000);
+      driveQueue.flush();
+    }
+
+    // Boot
+    initDrive();
+    ConvoyProfile.load(localStorage, state.vehicles);
+    renderActorSwitcher();
+    renderHeaderStats();
+    initEvents();
+    initMap();
+    renderMapTab();
+    sync = ConvoySync.boot({ state, onChange: refreshShared, toast: showToast });
+    // Sau mỗi thao tác, đẩy phần dữ liệu vừa đổi lên.
+    ['click', 'change'].forEach(type => document.addEventListener(type, () => setTimeout(() => sync.flush(), 0)));
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

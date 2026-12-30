@@ -1,5 +1,5 @@
-const CACHE_NAME = 'charity-convoy-v6';
-const SHELL = ['./', './index.html', './firebase-config.js', './sync.js', './gps.js', './profile.js', './drive-config.js', './drive.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'doan-xe-v7';
+const SHELL = ['./', './index.html', './firebase-config.js', './doan.js', './bodam.js', './gps.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,6 +26,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+      .catch(() => caches.match(event.request).then((cached) => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });

@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "kenh": {
+      "$khoa": {
+        ".read": "auth != null && $khoa.length >= 32",
+        ".write": "auth != null && $khoa.length >= 32",
+        "noi": {
+          ".validate": "newData.hasChildren(['xe', 'lan', 'at'])",
+          "xe": { ".validate": "newData.isString() && newData.val().length < 60" },
+          "lan": { ".validate": "newData.isString() && newData.val().length < 60" },
+          "at": { ".validate": "newData.val() == now" },
+          "$khac": { ".validate": false }
+        },
+        "goi": {
+          "$lan": {
+            "$so": { ".validate": "newData.isString() && newData.val().length < 3000" }
+          }
+        },
+        "$khac": { ".validate": false }
+      }
+    }
+  }
+}
