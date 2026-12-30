@@ -280,7 +280,7 @@
     <div id="tripCard" class="card trip">
       <strong id="tripName"></strong><p id="tripStats"></p>
       <details id="trail"><summary><span id="trailSum"></span><i><span class="more">Xem điểm dừng</span><span class="less">Thu gọn</span></i></summary><ol id="route"></ol>
-        <div id="homeTools" class="row"><button class="text" id="addStop"><svg class="i"><use href="#i-plus"/></svg>Thêm điểm dừng</button></div>
+        <div id="homeTools" class="row"><button class="text" id="addStop"><svg class="i"><use href="#i-plus"/></svg>Thêm điểm dừng</button><button class="text" id="fromMaps">Lấy từ Google Maps</button></div>
       </details>
       <div id="adminTools">
         <button class="btn coral" id="cta"><svg class="i"><use href="#i-plus"/></svg>Thêm xe</button>
@@ -303,15 +303,29 @@
         <h2 id="waitTitle"></h2>
         <ul id="waitList"></ul>
       </div>
+      <form id="mapsForm" class="card" style="margin-top:14px" hidden novalidate>
+        <h2 style="margin:0">Lấy từ Google Maps</h2>
+        <p class="muted">Trong Google Maps, bấm Đường đi, thêm các điểm theo thứ tự, rồi bấm Chia sẻ và copy link.</p>
+        <label for="mLink">Link đường đi</label><input id="mLink" inputmode="url" autocomplete="off" placeholder="https://maps.app.goo.gl/...">
+        <p id="mapsError" class="error" role="alert"></p>
+        <button class="btn" id="mRead">Đọc link</button>
+        <div id="mFound" hidden>
+          <ol id="mList" style="margin-top:14px"></ol>
+          <p id="mMiss" class="error"></p>
+          <button type="button" class="btn coral" id="mAdd"></button>
+          <button type="button" class="btn light" id="mReplace">Thay toàn bộ lịch trình cũ</button>
+        </div>
+        <button type="button" class="btn light" id="mCancel">Huỷ</button>
+      </form>
       <form id="stopForm" class="card" style="margin-top:14px" hidden novalidate>
         <label for="sName">Tên điểm dừng</label><input id="sName" placeholder="UBND xã Sơn Thuỷ" maxlength="60">
         <label for="sTime">Giờ đến (không bắt buộc)</label><input id="sTime" placeholder="05:30" maxlength="20">
         <label for="sNote">Ghi chú</label><input id="sNote" placeholder="Tặng 100 phần quà cho học sinh" maxlength="120">
         <label class="check"><input type="checkbox" id="sGift">Đây là điểm tặng quà</label>
         <label for="sPos">Vị trí</label>
-        <p class="muted">Chạm vào bản đồ để chọn, hoặc dán toạ độ copy từ Google Maps.</p>
+        <p class="muted">Chạm vào bản đồ để chọn, hoặc dán link địa điểm từ Google Maps.</p>
         <div id="pickMap" class="map"></div>
-        <input id="sPos" placeholder="11.5480, 107.8077">
+        <input id="sPos" autocomplete="off" placeholder="Link Google Maps hoặc 11.5480, 107.8077">
         <p id="stopError" class="error" role="alert"></p>
         <button class="btn">Lưu điểm dừng</button>
         <button type="button" class="btn light" id="stopCancel">Huỷ</button>
@@ -1065,7 +1079,7 @@
     btn.addEventListener('click', () => {
       if (btn.dataset.sure) { delete btn.dataset.sure; btn.textContent = label; work(); return; }
       btn.dataset.sure = '1';
-      btn.textContent = 'Bấm lần nữa để xoá';
+      btn.textContent = 'Bấm lần nữa để chắc chắn';
       setTimeout(() => { delete btn.dataset.sure; btn.textContent = label; }, 4000);
     });
   }
@@ -1085,7 +1099,7 @@
     editCar = c;
     fromSignup = signup ? signup.so : null;
     $('assign').hidden = false;
-    $('stopForm').hidden = $('tripForm').hidden = true;
+    $('stopForm').hidden = $('tripForm').hidden = $('mapsForm').hidden = true;
     const v = c || (signup ? { name: 'Xe ' + signup.ten, type: signup.xe, leader: signup.ten } : {});
     $('formTitle').textContent = c ? 'Sửa ' + c.code : 'Thêm xe';
     $('cCode').value = v.code || Doan.nextCode(data.cars);
@@ -1141,7 +1155,7 @@
 
   $('editTrip').addEventListener('click', () => {
     closeCar();
-    $('stopForm').hidden = true;
+    $('stopForm').hidden = $('mapsForm').hidden = true;
     $('tripForm').hidden = false;
     $('tGroup').value = data.trip.tenDoan || '';
     $('tName').value = data.trip.ten || '';
@@ -1188,7 +1202,7 @@
     editStop = i;
     const s = data.route[i] || {};
     closeCar();
-    $('tripForm').hidden = true;
+    $('tripForm').hidden = $('mapsForm').hidden = true;
     $('stopForm').hidden = false;
     $('sName').value = s.name || '';
     $('sNote').value = s.note || '';
@@ -1215,7 +1229,79 @@
     }
     $('stopForm').scrollIntoView({ block: 'start' });
   }
-  $('sPos').addEventListener('input', () => showPick(Doan.coords($('sPos').value), true));
+  // Link rút gọn phải nhờ máy chủ mở ra; link đầy đủ thì đọc ngay.
+  async function readMaps(text) {
+    const link = (/https:\/\/\S+/.exec(text) || [])[0];
+    if (!link) return [];
+    if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co)\//.test(link)) return Doan.mapsLink(link);
+    if (DEMO) throw new Error('demo');
+    const res = await fetch('./api/maps?u=' + encodeURIComponent(link));
+    const { url } = await res.json();
+    return url ? Doan.mapsLink(url) : [];
+  }
+  $('sPos').addEventListener('input', async () => {
+    const value = $('sPos').value;
+    if (!/https:/.test(value)) { showPick(Doan.coords(value), true); return; }
+    const say = (t) => { $('stopError').textContent = t; };
+    say('');
+    try {
+      const p = (await readMaps(value)).pop();
+      if ($('sPos').value !== value) return;
+      if (!p || p.lat === null) { say('Link này không có vị trí. Hãy chạm vào bản đồ để chọn.'); return; }
+      $('sPos').value = `${p.lat}, ${p.lng}`;
+      if (!$('sName').value) $('sName').value = p.name;
+      showPick(p, true);
+    } catch (e) { say('Chưa mở được link. Hãy kiểm tra mạng rồi dán lại.'); }
+  });
+  let mapsStops = [];
+  $('fromMaps').addEventListener('click', () => {
+    closeCar();
+    $('stopForm').hidden = $('tripForm').hidden = $('mFound').hidden = true;
+    $('mapsForm').hidden = false;
+    $('mLink').value = '';
+    $('mapsError').textContent = '';
+    $('mapsForm').scrollIntoView({ block: 'center' });
+    $('mLink').focus({ preventScroll: true });
+  });
+  $('mCancel').addEventListener('click', () => { $('mapsForm').hidden = true; });
+  $('mapsForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fail = (t) => { $('mapsError').textContent = t; };
+    fail('');
+    $('mFound').hidden = true;
+    $('mRead').disabled = true;
+    try {
+      const all = await readMaps($('mLink').value.trim());
+      mapsStops = all.filter((p) => p.lat !== null).map((p, i) => ({ id: 's' + Date.now().toString(36) + i, name: p.name || 'Điểm ' + (i + 1), note: '', gio: '', qua: false, lat: p.lat, lng: p.lng }));
+      const miss = all.filter((p) => p.lat === null).map((p) => p.name);
+      if (!mapsStops.length) fail('Không đọc được điểm nào. Hãy copy lại link từ nút Chia sẻ trong phần Đường đi.');
+      else {
+        $('mList').replaceChildren(...mapsStops.map((s, i) => {
+          const li = el('li', '', 'stop');
+          const mid = el('div');
+          mid.append(el('b', s.name));
+          li.append(el('span', String(i + 1), 'num'), mid);
+          return li;
+        }));
+        $('mMiss').textContent = miss.length ? `Link không ghi vị trí của: ${miss.join(', ')}. Bạn thêm tay điểm này sau nhé.` : '';
+        $('mAdd').textContent = data.route.length ? `Thêm ${mapsStops.length} điểm vào cuối` : `Lưu ${mapsStops.length} điểm dừng`;
+        $('mReplace').hidden = !data.route.length;
+        $('mFound').hidden = false;
+      }
+    } catch (err) {
+      console.error(err);
+      fail(DEMO ? 'Bản xem thử chỉ đọc được link đầy đủ, bắt đầu bằng https://www.google.com/maps/dir/' : 'Chưa mở được link. Hãy kiểm tra mạng rồi thử lại.');
+    }
+    $('mRead').disabled = false;
+  });
+  const useMaps = (route) => busy($('mapsForm'), 'mapsError', async () => {
+    await store.saveTrip({ hanhTrinh: route });
+    $('mapsForm').hidden = true;
+    said('Đã lưu lịch trình. Bấm "Sửa" ở từng điểm để thêm giờ, ghi chú và nơi tặng quà.');
+    window.scrollTo(0, 0);
+  });
+  $('mAdd').addEventListener('click', () => useMaps(data.route.concat(mapsStops)));
+  twice($('mReplace'), 'Thay toàn bộ lịch trình cũ', () => useMaps(mapsStops));
   $('addStop').addEventListener('click', () => openStop(data.route.length));
   $('stopCancel').addEventListener('click', () => { $('stopForm').hidden = true; });
   const saveRoute = (route, text) => busy($('stopForm'), 'stopError', async () => {
@@ -1229,7 +1315,7 @@
     const p = Doan.coords($('sPos').value);
     const name = $('sName').value.trim();
     if (!name) { $('stopError').textContent = 'Hãy nhập tên điểm dừng.'; return; }
-    if (!p) { $('stopError').textContent = 'Hãy chạm vào bản đồ để chọn vị trí.'; return; }
+    if (!p) { $('stopError').textContent = 'Hãy chạm vào bản đồ hoặc dán link Google Maps để chọn vị trí.'; return; }
     const route = data.route.slice();
     route[editStop] = { id: (route[editStop] || {}).id || 's' + Date.now().toString(36), name, note: $('sNote').value.trim(), gio: $('sTime').value.trim(), qua: $('sGift').checked, ...p };
     saveRoute(route, `Đã lưu điểm ${name}.`);
@@ -1381,7 +1467,7 @@
     drawn = '';
     if (carId === null) { $('tab-report').before($('tab-map')); $('tab-cars').before($('tab-chat')); }
     else $('mineBox').after($('tab-chat'), $('tab-map'));
-    $('assign').hidden = $('stopForm').hidden = $('tripForm').hidden = true;
+    $('assign').hidden = $('stopForm').hidden = $('tripForm').hidden = $('mapsForm').hidden = true;
     $('trail').open = false;
     go('home');
     let kicked = false;

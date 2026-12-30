@@ -23,6 +23,43 @@
     return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
   }
 
+  // Đọc link Google Maps: đường đi (nhiều điểm) hoặc một địa điểm.
+  // Trả về [{ name, lat, lng }]; điểm nào link không ghi toạ độ thì lat là null.
+  function mapsLink(link) {
+    let url;
+    try { url = new URL(link); } catch (e) { return []; }
+    const text = (s) => { try { s = decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) {} return s.trim(); };
+    const make = (raw, pos) => {
+      const own = coords(raw);
+      return { name: own ? '' : raw.split(',')[0].trim().slice(0, 60), lat: null, lng: null, ...(own || pos) };
+    };
+    const parts = url.pathname.split('/');
+    const data = text(parts.find((x) => x.startsWith('data=')) || '');
+    const kind = parts.indexOf('maps') + 1;
+    if (parts[kind] === 'place') {
+      const m = /!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(data) || /\/@(-?[\d.]+),(-?[\d.]+)/.exec(url.pathname);
+      return [make(text(parts[kind + 1] || ''), m && { lat: +m[1], lng: +m[2] })];
+    }
+    let names = [];
+    if (parts[kind] === 'dir') {
+      for (const x of parts.slice(kind + 1)) { if (/^(@|data=|am=)/.test(x)) break; names.push(text(x)); }
+    }
+    const q = url.searchParams;
+    if (!names.filter(Boolean).length) {
+      names = q.get('destination') ? [q.get('origin') || '', ...(q.get('waypoints') || '').split('|'), q.get('destination')]
+        : q.get('daddr') ? [q.get('saddr') || '', ...q.get('daddr').split(/\s+to:/)]
+          : [q.get('q') || q.get('query') || ''];
+      names = names.map((x) => x.trim());
+    }
+    names = names.filter(Boolean);
+    // Mỗi điểm trong data là !1m5…!2m2!1dKINH!2dVĨ; điểm gõ bằng toạ độ là !1m0. Điểm kéo chỉnh đường (!1m2!1d) không tính.
+    const found = [...data.matchAll(/!2m2!1d(-?[\d.]+)!2d(-?[\d.]+)/g)].map((m) => ({ lat: +m[2], lng: +m[1] }));
+    const need = names.filter((n) => !coords(n)).length;
+    const every = found.length === names.length;
+    const some = found.length === need;
+    return names.map((n) => make(n, every || (some && !coords(n)) ? found.shift() : null));
+  }
+
   function km(aLat, aLng, bLat, bLng) {
     const r = Math.PI / 180;
     const h = Math.sin((bLat - aLat) * r / 2) ** 2 +
@@ -323,7 +360,7 @@
     };
   }
 
-  const exported = { phone, validPhone, phones, coords, km, place, age, nextCode, jobKey, accepted, status, publicPart, firebaseStore, demoStore };
+  const exported = { phone, validPhone, phones, coords, mapsLink, km, place, age, nextCode, jobKey, accepted, status, publicPart, firebaseStore, demoStore };
   if (typeof module !== 'undefined') module.exports = exported;
   else root.Doan = exported;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'doan-xe-v7';
+const CACHE_NAME = 'doan-xe-v8';
 const SHELL = ['./', './index.html', './firebase-config.js', './doan.js', './bodam.js', './gps.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -16,7 +16,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return;
   event.respondWith(
     fetch(event.request)
       .then((res) => {
