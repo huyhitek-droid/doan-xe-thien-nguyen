@@ -140,3 +140,15 @@ test('số của admin được nhận ra, bản mẫu chỉ hỏi mã lần đ�
   await demo.leaderLogin('x');
   assert.equal(await demo.leaderReady(), true);
 });
+
+test('địa chỉ điểm dừng: gọn, không lộ số hẻm, không ghi đè điểm đã đổi', () => {
+  assert.equal(D.addressText({ road: 'Hẻm 62 Thân Văn Nhiếp', suburb: 'Phường Bình Trưng', city: 'Thành phố Hồ Chí Minh' }), 'Thân Văn Nhiếp, Phường Bình Trưng, TP.HCM');
+  assert.equal(D.addressText({ road: 'Đường cao tốc Thành phố Hồ Chí Minh – Long Thành – Dầu Giây', county: 'Xã Xuân Quế', state: 'Thành phố Đồng Nai' }), 'Cao tốc TP.HCM – Long Thành – Dầu Giây, Xã Xuân Quế, Đồng Nai');
+  assert.equal(D.addressText({ road: 'Quốc lộ 28B', county: 'Xã Ninh Gia', village: 'Ninh Hòa', state: 'Tỉnh Lâm Đồng' }), 'Quốc lộ 28B, Xã Ninh Gia, Lâm Đồng');
+  assert.equal(D.addressText({}), '');
+  const route = [{ id: 'a', lat: 1, lng: 2 }, { id: 'b', lat: 9, lng: 9 }, { id: 'c', lat: 3, lng: 3, dc: 'Tự gõ' }];
+  const out = D.withAddresses(route, { a: { lat: 1, lng: 2, dc: 'A' }, b: { lat: 5, lng: 5, dc: 'B' }, c: { lat: 3, lng: 3, dc: 'C' } });
+  assert.deepEqual(out.map((s) => s.dc), ['A', undefined, 'Tự gõ']);
+  assert.equal(D.publicPart({ hanhTrinh: out }).diem[0].dc, 'A');
+  assert.ok(!('lat' in D.publicPart({ hanhTrinh: out }).diem[0]));
+});

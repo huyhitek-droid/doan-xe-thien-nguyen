@@ -90,6 +90,9 @@
   .way time { display: block; font-weight: 700; color: var(--tealdark); }
   .way b { font-size: 19px; }
   .way p { color: var(--soft); }
+  .addr { color: var(--soft); margin-left: 6px; }
+  .addr::before { content: '· '; }
+  .src { font-size: 13px; color: var(--soft); margin-top: 6px; }
   .way .give > div { background: #fff; border: 1px solid #edc4b5; border-radius: 14px; padding: 12px 14px; }
   .way .give p { color: var(--ink); }
   .ticks li { display: flex; gap: 10px; padding: 7px 0; font-size: 17px; }
@@ -244,7 +247,7 @@
   <div class="wrap body">
     <p id="iText"></p>
     <div id="iFacts" class="facts"></div>
-    <section id="iWay"><h2>Lịch trình</h2><div class="way" id="way"><i aria-hidden="true"><svg class="i"><use href="#i-car"/></svg></i><ol id="iRoute"></ol></div></section>
+    <section id="iWay"><h2>Lịch trình</h2><div class="way" id="way"><i aria-hidden="true"><svg class="i"><use href="#i-car"/></svg></i><ol id="iRoute"></ol></div><p id="iSrc" class="src" hidden>Địa chỉ: © OpenStreetMap</p></section>
     <section id="iCare"><h2>Đoàn lo cho bạn</h2><ul id="iCareList" class="ticks"></ul></section>
     <section id="iNeed"><h2>Bạn cần chuẩn bị</h2><ul id="iNeedList" class="ticks"></ul></section>
     <section id="iHow"><h2>Đi cùng đoàn thế nào</h2><ul class="ticks" id="iHowList"></ul></section>
@@ -348,6 +351,7 @@
       </form>
       <form id="stopForm" class="card" style="margin-top:14px" hidden novalidate>
         <label for="sName">Tên điểm dừng</label><input id="sName" placeholder="UBND xã Sơn Thuỷ" maxlength="60">
+        <label for="sAddr">Địa chỉ (để trống thì app tự tìm)</label><input id="sAddr" maxlength="160" placeholder="Quốc lộ 28B, Xã Ninh Gia, Lâm Đồng">
         <label for="sTime">Giờ đến (không bắt buộc)</label><input id="sTime" placeholder="05:30" maxlength="20">
         <label for="sNote">Ghi chú</label><input id="sNote" placeholder="Tặng 100 phần quà cho học sinh" maxlength="120">
         <label class="check"><input type="checkbox" id="sGift">Đây là điểm tặng quà</label>
@@ -676,6 +680,25 @@
     }).catch((e) => console.error(e));      // không có thì vẫn vẽ nét đứt
   }
 
+  // Điểm nào chưa có địa chỉ thì máy admin tự tìm, mỗi giây một điểm, rồi lưu cho cả đoàn.
+  let placing = false;
+  const placed = new Set();
+  async function askPlaces() {
+    if (DEMO || placing || !isLeader()) return;
+    const todo = data.route.filter((s) => s.dc === undefined && !placed.has(s.id + s.lat + s.lng));
+    if (!todo.length) return;
+    placing = true;
+    const found = {};
+    for (const s of todo) {
+      placed.add(s.id + s.lat + s.lng);
+      try { found[s.id] = { lat: s.lat, lng: s.lng, dc: await Doan.findAddress(s) }; } catch (e) { console.error(e); }
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+    const route = Doan.withAddresses(data.route, found);
+    if (isLeader() && route.some((s, i) => s !== data.route[i])) await store.saveTrip({ hanhTrinh: route }).catch((e) => console.error(e));
+    placing = false;
+  }
+
   // ---- Các mục ----
   const isLeader = () => myCar === null;
   let waitDrawn = '';
@@ -791,6 +814,7 @@
       const title = el('b', s.name);
       if (s.qua) title.append(el('span', 'Tặng quà', 'gift'));
       mid.append(title);
+      if (s.dc) mid.append(el('span', ' ' + s.dc, 'addr'));
       if (sub) mid.append(el('p', sub));
       li.append(el('span', String(i + 1), 'num'), mid);
       if (isLeader()) li.append(textButton('Sửa', () => openStop(i)));
@@ -1340,6 +1364,7 @@
     $('stopForm').hidden = false;
     $('sName').value = s.name || '';
     $('sNote').value = s.note || '';
+    $('sAddr').value = s.dc || '';
     $('sGift').checked = !!s.qua;
     $('sTime').value = s.gio || '';
     $('sPos').value = s.name ? `${s.lat}, ${s.lng}` : '';
@@ -1438,7 +1463,12 @@
     if (!name) { $('stopError').textContent = 'Hãy nhập tên điểm dừng.'; return; }
     if (!p) { $('stopError').textContent = 'Hãy chạm vào bản đồ hoặc dán link Google Maps để chọn vị trí.'; return; }
     const route = data.route.slice();
-    route[editStop] = { id: (route[editStop] || {}).id || 's' + Date.now().toString(36), name, note: $('sNote').value.trim(), gio: $('sTime').value.trim(), qua: $('sGift').checked, ...p };
+    const was = route[editStop] || {};
+    const moved = was.lat !== p.lat || was.lng !== p.lng;
+    const addr = $('sAddr').value.trim();
+    // Đổi vị trí mà chưa sửa địa chỉ thì bỏ địa chỉ cũ để app tìm lại.
+    const dc = !addr || (moved && addr === was.dc) ? {} : { dc: addr };
+    route[editStop] = { id: was.id || 's' + Date.now().toString(36), name, note: $('sNote').value.trim(), gio: $('sTime').value.trim(), qua: $('sGift').checked, ...dc, lat: p.lat, lng: p.lng };
     saveRoute(route, `Đã lưu điểm ${name}.`);
   });
   const shift = (step) => () => {
@@ -1529,6 +1559,7 @@
     $('iFacts').hidden = !facts.length;
     $('iFacts').replaceChildren(...facts.map(([n, label]) => { const d = el('div'); d.append(el('strong', String(n)), el('span', label)); return d; }));
     $('iWay').hidden = !stops.length;
+    $('iSrc').hidden = !stops.some((x) => x.dc);
     $('iRoute').replaceChildren(...stops.map((s) => {
       const li = el('li', '', 'reveal' + (s.qua ? ' give' : ''));
       const box = el('div');
@@ -1536,6 +1567,7 @@
       if (s.qua) b.append(el('span', 'Tặng quà', 'gift'));
       if (s.gio) box.append(el('time', s.gio));
       box.append(b);
+      if (s.dc) box.append(el('span', ' ' + s.dc, 'addr'));
       if (s.note) box.append(el('p', s.note));
       li.append(box);
       return li;
@@ -1594,7 +1626,7 @@
     $('trail').open = false;
     go('home');
     let kicked = false;
-    stopWatch = store.watch((d) => { data = d; render(); tune(); drawTalk(); askRoad(); }, (e) => {
+    stopWatch = store.watch((d) => { data = d; render(); tune(); drawTalk(); askRoad(); askPlaces(); }, (e) => {
       console.error(e);
       if (e.code !== 'permission-denied' || kicked) return;
       kicked = true;

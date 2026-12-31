@@ -96,6 +96,25 @@
     return { k: roadKey(route), line: packLine(data.routes[0].geometry.coordinates.map((c) => [c[1], c[0]])) };
   }
 
+  // ---- Địa chỉ của điểm dừng ----
+  // Chỉ lấy đường, xã, tỉnh; không lấy số hẻm vì trang giới thiệu ai cũng xem được.
+  function addressText(a) {
+    const road = String(a.road || '').replace(/^(Hẻm|Ngõ|Ngách|Kiệt) \S+ /, '').replace('Đường cao tốc', 'Cao tốc').replace('Thành phố Hồ Chí Minh', 'TP.HCM');
+    const area = a.county || a.suburb || a.town || a.city_district || a.village || '';
+    const province = String(a.state || a.city || '').replace('Thành phố Hồ Chí Minh', 'TP.HCM').replace(/^(Tỉnh|Thành phố) /, '');
+    return [road, area, province].filter((x, i, all) => x && all.indexOf(x) === i).join(', ').slice(0, 160);
+  }
+  async function findAddress(s, get = fetch) {
+    const res = await get(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=vi&lat=${s.lat}&lon=${s.lng}`);
+    if (!res.ok) throw new Error('address-' + res.status);
+    return addressText((await res.json()).address || {});
+  }
+  // Ghép địa chỉ vừa tìm vào lịch trình mới nhất; điểm đã đổi chỗ hoặc đã có địa chỉ thì giữ nguyên.
+  const withAddresses = (route, found) => route.map((s) => {
+    const f = found[s.id];
+    return f && s.dc === undefined && f.lat === s.lat && f.lng === s.lng ? { ...s, dc: f.dc } : s;
+  });
+
   function km(aLat, aLng, bLat, bLng) {
     const r = Math.PI / 180;
     const h = Math.sin((bLat - aLat) * r / 2) ** 2 +
@@ -151,7 +170,7 @@
   function publicPart(fields) {
     const out = {};
     for (const k of ['tenDoan', 'ten', 'km', 'ngay', 'ngayVe', 'gioiThieu', 'doanLo', 'chuanBi', 'cachDi', 'nhan']) if (fields[k] !== undefined) out[k] = fields[k];
-    if (fields.hanhTrinh) out.diem = fields.hanhTrinh.map((s) => ({ name: s.name, note: s.note || '', gio: s.gio || '', qua: !!s.qua }));
+    if (fields.hanhTrinh) out.diem = fields.hanhTrinh.map((s) => ({ name: s.name, note: s.note || '', gio: s.gio || '', qua: !!s.qua, ...(s.dc ? { dc: s.dc } : {}) }));
     return out;
   }
 
@@ -397,7 +416,7 @@
     };
   }
 
-  const exported = { phone, validPhone, phones, coords, mapsLink, roadKey, embedUrl, openUrl, packLine, unpackLine, findRoad, km, place, age, nextCode, jobKey, accepted, status, publicPart, firebaseStore, demoStore };
+  const exported = { phone, validPhone, phones, coords, mapsLink, roadKey, embedUrl, openUrl, packLine, unpackLine, findRoad, addressText, findAddress, withAddresses, km, place, age, nextCode, jobKey, accepted, status, publicPart, firebaseStore, demoStore };
   if (typeof module !== 'undefined') module.exports = exported;
   else root.Doan = exported;
 })(typeof window !== 'undefined' ? window : globalThis);
