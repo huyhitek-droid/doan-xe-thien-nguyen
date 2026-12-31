@@ -35,3 +35,28 @@ test('mở link rút gọn, chỉ đi theo địa chỉ của Google', async () 
   assert.equal(await expand('https://maps.app.goo.gl/abc', hop('http://169.254.169.254/')), null);
   assert.equal(await expand('https://evil.example/', hop(DIR)), null);
 });
+
+test('link chia sẻ từ điện thoại ghi toạ độ kiểu khác', () => {
+  // Cấu trúc như link thật ngày 31/12/2026, toạ độ hai đầu đã thay bằng số khác.
+  const phone = 'https://www.google.com/maps/dir/10.8,106.7/Lighthouse+coffee+and+homestay+-+H%E1%BA%A3i+%C4%90%C4%83ng/12.1,108.2/data=!4m14!4m13!1m1!4e1!1m5!1m4!1s0x31714f2f1f28a6a7:0x5f91fd4747b308a3!8m2!3d11.6202893!4d108.3038011!1m1!4e1!2m1!11b1!3e0?utm_source=mstt_0';
+  assert.deepEqual(mapsLink(phone), [
+    { name: '', lat: 10.8, lng: 106.7 }, { name: 'Lighthouse coffee and homestay - Hải Đăng', lat: 11.6202893, lng: 108.3038011 }, { name: '', lat: 12.1, lng: 108.2 }
+  ]);
+});
+
+test('đường đi thật: gọn, đúng hai đầu, đổi lịch trình thì phải hỏi lại', async () => {
+  const D = require('../doan.js');
+  const route = [{ lat: 10.8, lng: 106.7 }, { lat: 11.62, lng: 108.3 }];
+  const coordinates = Array.from({ length: 2000 }, (_, i) => [106.7 + 1.6 * i / 1999, 10.8 + .82 * i / 1999 + .05 * Math.sin(i / 90)]);
+  let asked = '';
+  const road = await D.findRoad(route, async (u) => { asked = u; return { json: async () => ({ code: 'Ok', routes: [{ geometry: { coordinates } }] }) }; });
+  assert.ok(asked.includes('/driving/106.7,10.8;108.3,11.62?'));
+  const line = D.unpackLine(road.line);
+  assert.ok(line.length > 20 && line.length < 400, 'số điểm ' + line.length);
+  assert.deepEqual(line[0], [10.8, 106.7]);
+  assert.equal(road.k, D.roadKey(route));
+  assert.notEqual(road.k, D.roadKey(route.concat({ lat: 12, lng: 108 })));
+  await assert.rejects(D.findRoad(route, async () => ({ json: async () => ({ code: 'NoRoute' }) })));
+  assert.deepEqual(D.unpackLine(''), []);
+  assert.equal(D.embedUrl(route.concat({ lat: 12, lng: 108 })), 'https://www.google.com/maps?saddr=10.8,106.7&daddr=11.62,108.3+to:12,108&hl=vi&output=embed');
+});

@@ -52,12 +52,48 @@
       names = names.map((x) => x.trim());
     }
     names = names.filter(Boolean);
-    // Mỗi điểm trong data là !1m5…!2m2!1dKINH!2dVĨ; điểm gõ bằng toạ độ là !1m0. Điểm kéo chỉnh đường (!1m2!1d) không tính.
-    const found = [...data.matchAll(/!2m2!1d(-?[\d.]+)!2d(-?[\d.]+)/g)].map((m) => ({ lat: +m[2], lng: +m[1] }));
+    // Mỗi điểm trong data là !2m2!1dKINH!2dVĨ (máy tính) hoặc !8m2!3dVĨ!4dKINH (điện thoại); điểm gõ bằng toạ độ là !1m0. Điểm kéo chỉnh đường (!1m2!1d) không tính.
+    const found = [...data.matchAll(/!2m2!1d(-?[\d.]+)!2d(-?[\d.]+)|!8m2!3d(-?[\d.]+)!4d(-?[\d.]+)/g)]
+      .map((m) => (m[1] ? { lat: +m[2], lng: +m[1] } : { lat: +m[3], lng: +m[4] }));
     const need = names.filter((n) => !coords(n)).length;
     const every = found.length === names.length;
     const some = found.length === need;
     return names.map((n) => make(n, every || (some && !coords(n)) ? found.shift() : null));
+  }
+
+  // ---- Đường đi thật trên bản đồ ----
+  const spot = (s) => s.lat + ',' + s.lng;
+  const roadKey = (route) => route.map((s) => s.lat.toFixed(4) + ',' + s.lng.toFixed(4)).join(';');
+  const embedUrl = (route) => 'https://www.google.com/maps?saddr=' + spot(route[0]) + '&daddr=' + route.slice(1).map(spot).join('+to:') + '&hl=vi&output=embed';
+  const openUrl = (route) => 'https://www.google.com/maps/dir/' + route.map(spot).join('/');
+
+  // Bỏ bớt điểm lệch chưa tới khoảng 40 m, để đường 300 km chỉ còn vài KB.
+  function simplify(pts, tol = 0.0004) {
+    const keep = new Uint8Array(pts.length);
+    keep[0] = keep[pts.length - 1] = 1;
+    const jobs = [[0, pts.length - 1]];
+    while (jobs.length) {
+      const [a, b] = jobs.pop();
+      const dx = pts[b][1] - pts[a][1], dy = pts[b][0] - pts[a][0], len = Math.hypot(dx, dy);
+      let far = 0, at = 0;
+      for (let i = a + 1; i < b; i++) {
+        const ex = pts[i][1] - pts[a][1], ey = pts[i][0] - pts[a][0];
+        const d = len ? Math.abs(dx * ey - dy * ex) / len : Math.hypot(ex, ey);
+        if (d > far) { far = d; at = i; }
+      }
+      if (far > tol) { keep[at] = 1; jobs.push([a, at], [at, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  const packLine = (pts) => simplify(pts).map((p) => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(' ');
+  const unpackLine = (text) => String(text || '').split(' ').map((p) => p.split(',').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite));
+
+  // Hỏi máy chủ chỉ đường miễn phí OSRM. Chỉ máy admin hỏi, mỗi lần đổi lịch trình một lần, rồi lưu cho cả đoàn.
+  async function findRoad(route, get = fetch) {
+    const res = await get('https://router.project-osrm.org/route/v1/driving/' + route.map((s) => s.lng + ',' + s.lat).join(';') + '?overview=full&geometries=geojson');
+    const data = await res.json();
+    if (data.code !== 'Ok') throw new Error(data.code || 'no-road');
+    return { k: roadKey(route), line: packLine(data.routes[0].geometry.coordinates.map((c) => [c[1], c[0]])) };
   }
 
   function km(aLat, aLng, bLat, bLng) {
@@ -268,7 +304,8 @@
       saveTrip(fields) {
         const batch = db.batch();
         batch.set(trip, fields, { merge: true });
-        batch.set(open, publicPart(fields), { merge: true });
+        const shown = publicPart(fields);
+        if (Object.keys(shown).length) batch.set(open, shown, { merge: true });
         return limit(batch.commit());
       }
     };
@@ -360,7 +397,7 @@
     };
   }
 
-  const exported = { phone, validPhone, phones, coords, mapsLink, km, place, age, nextCode, jobKey, accepted, status, publicPart, firebaseStore, demoStore };
+  const exported = { phone, validPhone, phones, coords, mapsLink, roadKey, embedUrl, openUrl, packLine, unpackLine, findRoad, km, place, age, nextCode, jobKey, accepted, status, publicPart, firebaseStore, demoStore };
   if (typeof module !== 'undefined') module.exports = exported;
   else root.Doan = exported;
 })(typeof window !== 'undefined' ? window : globalThis);

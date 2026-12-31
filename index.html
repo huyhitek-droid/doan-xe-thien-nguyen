@@ -155,7 +155,7 @@
   .stop.goal .num { background: var(--coral); }
   .stop a, .stop .text { color: var(--tealdark); font-weight: 600; font-size: 15px; padding: 11px 0; white-space: nowrap; }
   .map { border-radius: 14px; background: #dfe9e6; z-index: 0; }
-  #map { height: calc(100vh - 250px); min-height: 360px; }
+  #map, #gg { display: block; width: 100%; height: calc(100vh - 330px); min-height: 360px; border: 0; }
   .msgs { height: min(56vh, 520px); min-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
   .msg { align-self: flex-start; max-width: 86%; background: #edf2f1; border-radius: 12px; padding: 8px 12px; overflow-wrap: anywhere; }
   .msg small { display: block; font-size: 13px; color: var(--soft); }
@@ -185,7 +185,7 @@
   #toChat { position: relative; margin-right: 0; }
   #unread { position: absolute; top: 0; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--coral); font-size: 13px; font-weight: 700; line-height: 20px; }
   .one #body { padding-bottom: 32px; }
-  .one #map { height: 300px; min-height: 0; }
+  .one #map, .one #gg { height: 360px; min-height: 0; }
   #pickMap { height: 280px; margin: 8px 0; }
   .leaflet-tooltip-pane { z-index: 550; }
   .pin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--coral); color: #fff; border: 2px solid #fff; font: 700 14px system-ui, sans-serif; box-shadow: 0 1px 4px #0006; }
@@ -421,9 +421,12 @@
 
     <section id="tab-map">
       <h2 id="mapTitle">Cả đoàn trên bản đồ</h2>
-      <div id="map" class="map"></div>
+      <div class="chips" id="mapPick" role="group" aria-label="Chọn bản đồ" style="margin:0 0 12px"><button type="button" data-mode="gg">Google Maps</button><button type="button" data-mode="xe">Vị trí các xe</button></div>
+      <div id="ggBox"><iframe id="gg" class="map" title="Lịch trình trên Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+      <div id="xeBox"><div id="map" class="map"></div>
       <p id="mapNote" class="muted" hidden>Bản xem thử trong Claude chưa hiện được nền đường sá, app thật sẽ có.</p>
-      <button class="text" id="fit">Xem cả đoàn trên bản đồ</button>
+      <button class="text" id="fit">Xem cả đoàn trên bản đồ</button></div>
+      <a class="btn light" id="ggOpen" target="_blank" rel="noopener" style="text-decoration:none">Mở lịch trình trong Google Maps</a>
     </section>
 
     <section id="tab-report">
@@ -461,7 +464,7 @@
     set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
   };
   const K = DEMO ? 'thu.' : 'doan.';
-  const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   let store = null;
   let data = { trip: {}, route: [], cars: [], spots: {}, steps: {}, phones: {}, msgs: [] };
@@ -511,18 +514,25 @@
   function makeMap(id) {
     if (!window.L) { $(id).textContent = 'Chưa tải được bản đồ. Danh sách bên dưới vẫn dùng được.'; return null; }
     const m = L.map(id).setView([11.2, 107.35], 8);
-    if (!DEMO || location.protocol === 'file:') L.tileLayer(TILES, { maxZoom: 18, attribution: 'Esri' }).addTo(m);
+    if (!DEMO || location.protocol === 'file:') L.tileLayer(TILES, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     return m;
   }
   function drawRoute(target) {
-    if (data.route.length > 1) L.polyline(data.route.map((s) => [s.lat, s.lng]), { color: '#1f5c55', weight: 4, opacity: .7 }).addTo(target);
+    if (data.route.length > 1) {
+      const road = data.trip.duong;
+      const real = road && road.k === Doan.roadKey(data.route) ? Doan.unpackLine(road.line) : [];
+      // Chưa có đường thật thì vẽ nét đứt nối thẳng các điểm.
+      if (real.length > 1) {
+        L.polyline(real, { color: '#fff', weight: 9, opacity: .9 }).addTo(target);
+        L.polyline(real, { color: '#1a66e8', weight: 5 }).addTo(target);
+      } else L.polyline(data.route.map((s) => [s.lat, s.lng]), { color: '#1f5c55', weight: 4, opacity: .6, dashArray: '6 8' }).addTo(target);
+    }
     data.route.forEach((s) => L.circleMarker([s.lat, s.lng], { radius: 6, color: '#1f5c55', fillColor: '#fff', fillOpacity: 1 })
       .bindTooltip(el('span', s.name), { permanent: true, direction: 'bottom', className: 'stopname', offset: [0, 6] }).addTo(target));
   }
   const short = (code) => (String(code || '').match(/\d+/) || [String(code || '?').slice(0, 2)])[0].slice(-3);
 
   function drawMap() {
-    $('mapTitle').hidden = isLeader();
     if (!map) { map = makeMap('map'); if (map) map.on('zoomend', () => { if (fitted) drawMap(); }); }
     if (!map) return;
     if (!layer) layer = L.layerGroup().addTo(map);
@@ -574,9 +584,40 @@
     const p = data.spots[id];
     if (!p) return;
     fitted = true;
-    if (isLeader()) go('map');
+    mapMode = 'xe';
+    if (isLeader()) go('map'); else drawMapTab();
     if (map) map.setView([p.lat, p.lng], 13);
     if (!isLeader()) $('map').scrollIntoView({ block: 'center' });
+  }
+
+  // ---- Google Maps nhúng: lịch trình theo đường thật ----
+  const canEmbed = !DEMO || location.protocol === 'file:';
+  let mapMode = 'gg';        // 'gg' Google Maps, 'xe' vị trí các xe
+  let ggShown = '';
+  function drawMapTab() {
+    $('mapTitle').hidden = isLeader();
+    const gg = canEmbed && data.route.length > 1;
+    const mode = gg ? mapMode : 'xe';
+    $('mapPick').hidden = !gg;
+    document.querySelectorAll('#mapPick button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    $('ggBox').hidden = mode !== 'gg';
+    $('xeBox').hidden = mode !== 'xe';
+    if (data.route.length) $('ggOpen').href = Doan.openUrl(data.route);
+    $('ggOpen').hidden = !data.route.length;
+    if (mode === 'xe') { drawMap(); return; }
+    const url = Doan.embedUrl(data.route);
+    if (url !== ggShown) { ggShown = url; $('gg').src = url; }      // chỉ tải lại khi lịch trình đổi
+  }
+  document.querySelectorAll('#mapPick button').forEach((b) => b.addEventListener('click', () => { mapMode = b.dataset.mode; drawMapTab(); }));
+  let asked = '';
+  function askRoad() {
+    if (DEMO || !isLeader() || data.route.length < 2) return;
+    const key = Doan.roadKey(data.route);
+    if (asked === key || (data.trip.duong && data.trip.duong.k === key)) return;
+    asked = key;
+    Doan.findRoad(data.route).then((duong) => {
+      if (isLeader() && Doan.roadKey(data.route) === duong.k) return store.saveTrip({ duong });
+    }).catch((e) => console.error(e));      // không có thì vẫn vẽ nét đứt
   }
 
   // ---- Các mục ----
@@ -769,7 +810,7 @@
     const open = !isLeader() ? ['home', 'chat', 'map', 'cars'] : tab === 'home' ? ['home', 'chat', 'cars'] : [tab];
     for (const x of ['home', 'chat', 'cars', 'map', 'report']) $('tab-' + x).hidden = !open.includes(x);
     document.querySelectorAll('nav button').forEach((b) => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    const draw = { home: renderHome, chat: renderChat, cars: renderCars, map: drawMap, report: renderReport };
+    const draw = { home: renderHome, chat: renderChat, cars: renderCars, map: drawMapTab, report: renderReport };
     open.forEach((x) => draw[x]());
     renderUnread();
   }
@@ -1297,7 +1338,7 @@
     $('mRead').disabled = true;
     try {
       const all = await readMaps($('mLink').value.trim());
-      mapsStops = all.filter((p) => p.lat !== null).map((p, i) => ({ id: 's' + Date.now().toString(36) + i, name: p.name || 'Điểm ' + (i + 1), note: '', gio: '', qua: false, lat: p.lat, lng: p.lng }));
+      mapsStops = all.filter((p) => p.lat !== null).map((p, i) => ({ id: 's' + Date.now().toString(36) + i, name: p.name || (i === 0 ? 'Điểm xuất phát' : 'Điểm ' + (i + 1)), note: '', gio: '', qua: false, lat: p.lat, lng: p.lng }));
       const miss = all.filter((p) => p.lat === null).map((p) => p.name);
       if (!mapsStops.length) fail('Không đọc được điểm nào. Hãy copy lại link từ nút Chia sẻ trong phần Đường đi.');
       else {
@@ -1496,7 +1537,7 @@
     $('trail').open = false;
     go('home');
     let kicked = false;
-    stopWatch = store.watch((d) => { data = d; render(); tune(); drawTalk(); }, (e) => {
+    stopWatch = store.watch((d) => { data = d; render(); tune(); drawTalk(); askRoad(); }, (e) => {
       console.error(e);
       if (e.code !== 'permission-denied' || kicked) return;
       kicked = true;
