@@ -1,5 +1,5 @@
-const CACHE_NAME = 'doan-xe-v12';
-const SHELL = ['./', './index.html', './firebase-config.js', './doan.js', './bodam.js', './gps.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'doan-xe-v13';
+const SHELL = ['./', './index.html', './firebase-config.js', './doan.js', './bodam.js', './gps.js', './bando.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
