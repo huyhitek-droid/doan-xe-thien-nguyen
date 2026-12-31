@@ -1,4 +1,4 @@
-const CACHE_NAME = 'doan-xe-v14';
+const CACHE_NAME = 'doan-xe-v15';
 const SHELL = ['./', './index.html', './firebase-config.js', './doan.js', './bodam.js', './gps.js', './bando.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
