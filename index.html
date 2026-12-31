@@ -424,6 +424,7 @@
       <div class="chips" id="mapPick" role="group" aria-label="Chọn bản đồ" style="margin:0 0 12px"><button type="button" data-mode="gg">Google Maps</button><button type="button" data-mode="xe">Vị trí các xe</button></div>
       <div id="ggBox"><iframe id="gg" class="map" title="Lịch trình trên Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
       <div id="xeBox"><div id="map" class="map"></div>
+      <p id="noSpot" class="muted" role="status" hidden></p>
       <p id="mapNote" class="muted" hidden>Bản xem thử trong Claude chưa hiện được nền đường sá, app thật sẽ có.</p>
       <button class="text" id="fit">Xem cả đoàn trên bản đồ</button></div>
       <a class="btn light" id="ggOpen" target="_blank" rel="noopener" style="text-decoration:none">Mở lịch trình trong Google Maps</a>
@@ -471,6 +472,7 @@
   let myCar = null;          // mã xe của người đang dùng; null khi là admin
   let stopWatch = null;
   let map = null, layer = null, fitted = false;
+  const seenCars = new Set();
   let pick = null, pickPin = null;
   let editStop = 0;          // thứ tự điểm dừng đang sửa
   let editCar = null;        // xe đang sửa trong form; null khi thêm xe mới
@@ -538,7 +540,13 @@
     if (!layer) layer = L.layerGroup().addTo(map);
     layer.clearLayers();
     map.invalidateSize();
-    if (!fitted) fit();
+    const placed = data.cars.filter((c) => data.spots[c.id]);
+    const fresh = placed.some((c) => !seenCars.has(c.id) && !map.getBounds().contains([data.spots[c.id].lat, data.spots[c.id].lng]));
+    placed.forEach((c) => seenCars.add(c.id));
+    if (!fitted || fresh) fit();      // xe mới bật vị trí mà nằm ngoài khung thì thu bản đồ lại cho thấy
+    const lost = data.cars.filter((c) => !data.spots[c.id]);
+    $('noSpot').hidden = !lost.length;
+    $('noSpot').textContent = `Chưa thấy vị trí: ${lost.map((c) => c.code).join(', ')}. Người trên xe cần mở app và bấm "Chia sẻ vị trí".`;
     drawRoute(layer);
     const taken = [];
     for (const c of data.cars.slice().sort((a, b) => (b.id === myCar) - (a.id === myCar))) {
@@ -600,6 +608,7 @@
     const mode = gg ? mapMode : 'xe';
     $('mapPick').hidden = !gg;
     document.querySelectorAll('#mapPick button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    document.querySelector('#mapPick [data-mode=xe]').textContent = `Vị trí các xe (${data.cars.filter((c) => data.spots[c.id]).length}/${data.cars.length})`;
     $('ggBox').hidden = mode !== 'gg';
     $('xeBox').hidden = mode !== 'xe';
     if (data.route.length) $('ggOpen').href = Doan.openUrl(data.route);
@@ -1413,6 +1422,7 @@
       $('gpsNote').textContent = 'Đang chia sẻ. Hãy giữ app mở trên màn hình.';
       store.sendSpot(myCar, p).catch((e) => { $('gpsNote').textContent = why(e); });
     },
+    onRough(m) { $('gpsNote').textContent = `Vị trí đang lệch khoảng ${Math.round(m / 1000)} km nên chưa gửi. Hãy ra chỗ thoáng và bật "Vị trí chính xác" cho trình duyệt.`; },
     onError(e) {
       if (e.code === 1) { stopGps(); $('gpsNote').textContent = 'Điện thoại chưa cho phép lấy vị trí. Hãy bật quyền vị trí cho trình duyệt.'; }
       else $('gpsNote').textContent = 'Chưa bắt được GPS, app sẽ tự thử lại.';
@@ -1526,6 +1536,7 @@
   function begin(carId) {
     myCar = carId;
     fitted = false;
+    seenCars.clear();
     if (stopWatch) stopWatch();
     data = { trip: {}, route: [], cars: [], spots: {}, steps: {}, phones: {}, msgs: [] };
     screen('app');

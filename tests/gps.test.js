@@ -26,3 +26,16 @@ test('đứng yên thì chỉ gửi lại sau 2 phút', () => {
   assert.equal(shouldSend(car(0, now), car(0, now + 120000), km), true);
   assert.equal(shouldSend(car(0, now), car(0.002, now + 30000), km), true);
 });
+
+test('GPS hơi lệch vẫn gửi; lệch quá 1 km thì không gửi mà báo ra', () => {
+  const G = require('../gps.js');
+  const run = (accuracy) => {
+    const sent = [], rough = [];
+    const s = G.createSharer({ geolocation: { getCurrentPosition: (ok) => ok({ coords: { latitude: 10.8, longitude: 106.7, accuracy } }) }, distanceKm: () => 0, onPosition: (p) => sent.push(p), onError() {}, onRough: (m) => rough.push(m) });
+    s.start(); s.stop();
+    return [sent.length, rough.length];
+  };
+  assert.deepEqual(run(20), [1, 0]);
+  assert.deepEqual(run(600), [1, 0]);
+  assert.deepEqual(run(5000), [0, 1]);
+});

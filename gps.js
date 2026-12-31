@@ -28,14 +28,17 @@
     return !last || next.gpsAt - last.gpsAt >= HEARTBEAT_MS || distanceKm(last.lat, last.lng, next.lat, next.lng) >= 0.1;
   }
 
-  function createSharer({ geolocation, distanceKm, onPosition, onError }) {
+  const ROUGH_M = 1000;             // lệch hơn 1 km thì không gửi, nhưng phải báo cho người dùng biết
+
+  function createSharer({ geolocation, distanceKm, onPosition, onError, onRough }) {
     let timer = null;
     let last = null;
     let session = 0;
     function read(current) {
       geolocation.getCurrentPosition(
         ({ coords }) => {
-          if (current !== session || coords.accuracy > 200) return;
+          if (current !== session) return;
+          if (coords.accuracy > ROUGH_M) { if (onRough) onRough(coords.accuracy); return; }
           const next = { lat: coords.latitude, lng: coords.longitude, gpsAt: Date.now() };
           if (!shouldSend(last, next, distanceKm)) return;
           last = next;
